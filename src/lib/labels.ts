@@ -107,7 +107,10 @@ const PRIORITY = ['customer_ok', 'no_risk_flags', 'intent_allowed', 'validator_p
 export function holdReason(checks: Check[]): string | null {
   const failed = checks.filter((c) => !c.passed);
   if (!failed.length) return null;
-  const top = PRIORITY.map((id) => failed.find((c) => c.id === id)).find(Boolean) ?? failed[0];
+  // A bare "sensitive" flag says little, so prefer any more specific reason.
+  const specific = failed.filter((c) => !(c.id === 'no_risk_flags' && c.detail === 'other_sensitive'));
+  const from = specific.length ? specific : failed;
+  const top = PRIORITY.map((id) => from.find((c) => c.id === id)).find(Boolean) ?? from[0];
   if (top.id === 'no_risk_flags') return checkDetail(top) ?? checkLabel(top);
   if (top.id === 'intent_allowed' && top.detail) return `${intentLabel(top.detail)}: always goes to a person`;
   return checkLabel(top);
