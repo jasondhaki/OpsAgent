@@ -1,12 +1,12 @@
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { z } from 'zod';
 import { GateChecklist } from '@/components/gate-checklist';
 import { Seam } from '@/components/seam';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import { Classification, DraftOutput, GateDecision, GroundednessReport, ValidatorReport } from '@/lib/contracts';
-import { humanize } from '@/lib/format';
+import { humanize, isBangla } from '@/lib/format';
 import { holdReason, intentLabel, languageLabel, riskLabel, violationLabel } from '@/lib/labels';
 
 export type TraceResult = {
@@ -19,7 +19,7 @@ export type TraceResult = {
 
 const seconds = (ms: number) => (ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`);
 
-function verdict(r: TraceResult): { title: string; detail: string } {
+export function verdict(r: TraceResult): { title: string; detail: string } {
   const gate = GateDecision.safeParse(r.gate).data;
   if (r.reason === 'spam') return { title: 'Closed as spam', detail: 'No reply is written.' };
   if (r.reason === 'ai_unavailable') return { title: 'Held for a person', detail: 'The AI was unavailable, so a person answers.' };
@@ -49,14 +49,14 @@ export function TraceView({ result, ms, ticketHref, note }: { result: TraceResul
       {result.draft && (
         <div className="rounded-xl rounded-br-sm bg-secondary p-4">
           <p className="mb-1 text-sm text-muted-foreground">Drafted reply</p>
-          <p lang={/[ঀ-৿]/.test(result.draft.body) ? 'bn' : undefined} className="text-base leading-relaxed break-words whitespace-pre-wrap">{result.draft.body}</p>
+          <p lang={isBangla(result.draft.body) ? 'bn' : undefined} className="text-base leading-relaxed break-words whitespace-pre-wrap">{result.draft.body}</p>
         </div>
       )}
-      <ol className="relative space-y-6 border-l border-input pl-5">
+      <ol className="thread relative space-y-6 pl-5" style={{ '--n': result.trace.length } as CSSProperties}>
         {result.trace.map((s, i) => {
           const { title, body } = describe(s.step, s.data);
           return (
-            <li key={i} className="relative space-y-2 text-sm before:absolute before:top-2 before:-left-[1.6rem] before:size-2.5 before:rounded-full before:bg-primary before:ring-4 before:ring-card">
+            <li key={i} style={{ '--i': i } as CSSProperties} className="relative space-y-2 text-sm before:absolute before:top-2 before:-left-[1.6rem] before:size-2.5 before:rounded-full before:bg-primary before:ring-4 before:ring-card">
               <div className="flex items-baseline justify-between gap-3">
                 <h3 className="text-base font-semibold">{title}</h3>
                 {s.ms > 0 && <span className="shrink-0 text-muted-foreground tabular-nums">{seconds(s.ms)}</span>}
@@ -110,10 +110,10 @@ function describe(step: string, data: unknown): { title: string; body: ReactNode
       return say("Look up the shop's facts", d && (
         d.chunks.length ? (
           <ul className="space-y-1.5">
-            {d.chunks.map((c) => (
+            {d.chunks.map((c, i) => (
               <li key={c.id} className="grid grid-cols-[1fr_5rem_2.5rem] items-center gap-3">
                 <span className="truncate">{c.title ?? 'Untitled'}</span>
-                <span aria-hidden className="h-1.5 rounded-full bg-muted"><span className="block h-full rounded-full bg-primary" style={{ width: `${Math.max(0, Math.min(1, c.similarity)) * 100}%` }} /></span>
+                <span aria-hidden className="h-1.5 rounded-full bg-muted"><span className="grow-x block h-full rounded-full bg-primary" style={{ '--i': i + 4, width: `${Math.max(0, Math.min(1, c.similarity)) * 100}%` } as CSSProperties} /></span>
                 <span className="text-right tabular-nums">{Math.round(c.similarity * 100)}%</span>
               </li>
             ))}

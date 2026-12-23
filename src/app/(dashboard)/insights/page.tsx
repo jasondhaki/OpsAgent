@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { EmptyState, PageHeader } from '@/components/page';
 import { daysAgoIso } from '@/lib/format';
 import { computeInsights } from '@/lib/insights';
@@ -59,7 +59,7 @@ export default async function InsightsPage() {
                 {r.perDay.map((d, i) => (
                   // The full-height column is the hover target; the bar inside is the mark.
                   <div key={d.day} className="group relative flex flex-1 items-end px-px hover:bg-muted">
-                    {d.count > 0 && <div className="mx-auto w-full max-w-5 rounded-t-sm bg-primary" style={{ height: `${(d.count / maxDay) * 100}%` }} />}
+                    {d.count > 0 && <div className="grow-y mx-auto w-full max-w-5 rounded-t-sm bg-primary" style={{ '--i': i, height: `${(d.count / maxDay) * 100}%` } as CSSProperties} />}
                     <span className={`pointer-events-none absolute bottom-full z-10 mb-1 hidden rounded-md bg-foreground px-2 py-1 whitespace-nowrap text-background group-hover:block ${i < DAYS / 2 ? 'left-0' : 'right-0'}`}>
                       <strong className="font-semibold">{d.count}</strong> on {day(d.day)}
                     </span>
@@ -88,10 +88,10 @@ export default async function InsightsPage() {
             <table className="w-full">
               <thead className="sr-only"><tr><th>Kind of message</th><th>Share</th><th>Messages</th></tr></thead>
               <tbody>
-                {r.intentMix.map((x) => (
+                {r.intentMix.map((x, i) => (
                   <tr key={x.intent}>
                     <th scope="row" className="py-1.5 pr-4 text-left font-normal">{intentLabel(x.intent)}</th>
-                    <td className="w-2/5 py-1.5"><div className="h-2.5 rounded-r-sm bg-primary" style={{ width: `${(x.count / maxIntent) * 100}%` }} aria-hidden /></td>
+                    <td className="w-2/5 py-1.5"><div className="grow-x h-2.5 rounded-r-sm bg-primary" style={{ '--i': i, width: `${(x.count / maxIntent) * 100}%` } as CSSProperties} aria-hidden /></td>
                     <td className="w-12 py-1.5 text-right tabular-nums">{x.count}</td>
                   </tr>
                 ))}

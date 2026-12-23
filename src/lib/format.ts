@@ -14,3 +14,6 @@ export const humanize = (s: string) => s.replaceAll('_', ' ');
 
 export const minutesSince = (iso: string, now = Date.now()) => (now - new Date(iso).getTime()) / 60_000;
 export const daysAgoIso = (days: number, now = Date.now()) => new Date(now - days * 86_400_000).toISOString();
+
+/** True when the text contains Bengali script (for `lang`, so fonts and screen readers get it right). */
+export const isBangla = (s: string) => /[\u0980-\u09FF]/.test(s);
