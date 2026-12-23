@@ -1,4 +1,7 @@
+import type { Metadata } from 'next';
 import { z } from 'zod';
+import { PageHeader } from '@/components/page';
+import { cn } from 'cn';
 import { AUTOSEND_INTENTS, OrgSettings } from '@/lib/contracts';
 import { age, formatDhaka, minutesSince } from '@/lib/format';
 import { hasRole, requirePageMember } from '@/server/auth/requireMember';
@@ -6,6 +9,8 @@ import { userDb } from '@/server/db/user';
 import { SettingsForm, type IntentStats } from './settings-form';
 
 const ApprovedData = z.object({ edited: z.boolean().optional() });
+
+export const metadata: Metadata = { title: 'Settings' };
 
 export default async function SettingsPage() {
   const m = await requirePageMember();
@@ -26,14 +31,17 @@ export default async function SettingsPage() {
   });
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-xl font-semibold">Settings</h1>
-      <p role="status" className={stale ? 'rounded-lg bg-destructive/10 p-3 text-sm text-destructive' : 'rounded-lg border p-3 text-sm'}>
-        {hb
-          ? `Gmail bridge last seen ${age(hb.last_seen_at)} ago (${formatDhaka(hb.last_seen_at)}, via ${hb.source === 'cron' ? 'backup cron' : 'Gmail bridge'}).`
-          : 'Gmail bridge has never checked in. See bridge/apps-script/SETUP.md.'}
-        {hb && stale && ' No email is being picked up or sent — check the Apps Script trigger.'}
-      </p>
+    <div className="space-y-8">
+      <PageHeader title="Settings" />
+      <div role="status" className={cn('rounded-lg p-4', stale ? 'bg-destructive/10 text-destructive' : 'bg-pass-soft text-pass')}>
+        <p className="text-base font-semibold">{!hb ? 'Gmail is not connected yet' : stale ? 'Gmail has stopped checking in' : 'Gmail is connected'}</p>
+        <p>
+          {hb
+            ? `Last seen ${age(hb.last_seen_at)} ago (${formatDhaka(hb.last_seen_at)}, ${hb.source === 'cron' ? 'by the backup timer' : 'by the Gmail script'}).`
+            : 'No email is read or sent until the Gmail script is set up. The steps are in bridge/apps-script/SETUP.md.'}
+          {hb && stale && ' No email is being read or sent. Check the time trigger in Apps Script.'}
+        </p>
+      </div>
       <SettingsForm settings={OrgSettings.parse(org.settings)} stats={stats} canEdit={hasRole(m.role, 'owner')} />
     </div>
   );

@@ -25,7 +25,7 @@ export default async function DashboardLayout({ children }: LayoutProps<'/'>) {
       <div className="flex items-center gap-4 bg-dye px-4 py-2.5 text-dye-foreground lg:sticky lg:top-0 lg:h-dvh lg:flex-col lg:items-stretch lg:gap-8 lg:px-3 lg:py-6">
         <Link href="/queue" className="min-w-0 lg:px-3">
           <span className="block text-xl leading-tight font-bold font-stretch-80%">OpsAgent</span>
-          <span className="block truncate text-sm text-dye-muted">{m.orgName}{m.isDemo && ' (demo)'}</span>
+          <span className="block truncate text-sm text-dye-muted">{m.orgName}</span>
         </Link>
         <DashboardNav canReview={hasRole(m.role, 'reviewer')} />
         <form action={signOut} className="ml-auto lg:mt-auto lg:ml-0">

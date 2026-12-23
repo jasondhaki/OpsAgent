@@ -76,7 +76,7 @@ export const checkLabel = (c: Pick<Check, 'id' | 'passed'>) => GATE_CHECKS[c.id]
 /** Turns the raw check detail (enum values, codes) into words. Undefined when it adds nothing. */
 export function checkDetail(c: Check): string | undefined {
   if (!c.detail) return undefined;
-  const list = (f: (s: string) => string) => [...new Set(c.detail!.split(', '))].map(f).join(', ');
+  const list = (f: (s: string) => string) => cap([...new Set(c.detail!.split(', '))].map((x) => f(x).replace(/^[A-Z](?=[a-z])/, (l) => l.toLowerCase())).join(', '));
   switch (c.id) {
     case 'intent_allowed':
       return intentLabel(c.detail);

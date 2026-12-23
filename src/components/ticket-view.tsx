@@ -50,7 +50,8 @@ export async function TicketView({ sb, orgId, id, back, review }: { sb: Db; orgI
   ];
 
   return (
-    <div className="space-y-6">
+    // Room for the phone approve bar, which floats over the end of the page.
+    <div className={review ? 'space-y-6 pb-20 lg:pb-0' : 'space-y-6'}>
       <header className="space-y-3">
         <Link href={back.href} className="-ml-1 inline-flex min-h-11 items-center gap-1.5 rounded-md px-1 text-muted-foreground hover:text-foreground md:min-h-0">
           <ArrowLeftIcon aria-hidden className="size-4" /> {back.label}

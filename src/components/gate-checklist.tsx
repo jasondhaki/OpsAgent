@@ -6,7 +6,7 @@ import { Seam } from './seam';
 type Check = GateDecision['checks'][number];
 
 /** The gate's decision: verdict, seam, what held it, then what passed. Used by tickets, simulator and demo. */
-export function GateChecklist({ gate, draw = false }: { gate: Pick<GateDecision, 'wouldAutosend' | 'autosend' | 'checks'>; draw?: boolean }) {
+export function GateChecklist({ gate, seam = true }: { gate: Pick<GateDecision, 'wouldAutosend' | 'autosend' | 'checks'>; seam?: boolean }) {
   const failed = gate.checks.filter((c) => !c.passed);
   const passed = gate.checks.filter((c) => c.passed);
   return (
@@ -15,7 +15,7 @@ export function GateChecklist({ gate, draw = false }: { gate: Pick<GateDecision,
         <p className="text-base font-semibold">
           {gate.autosend ? 'Sent without review' : gate.wouldAutosend ? 'Safe to send without review' : 'Held for a person'}
         </p>
-        <Seam checks={gate.checks} draw={draw} className="h-6 w-full gap-1.5" />
+        {seam && <Seam checks={gate.checks} className="h-6 w-full gap-1.5" />}
         <p className="text-muted-foreground">
           {passed.length} of {gate.checks.length} checks passed.{' '}
           {gate.wouldAutosend ? !gate.autosend && 'Auto-send is off, so a person still approves it.' : 'All of them must pass before a reply can go out on its own.'}

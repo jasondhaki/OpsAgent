@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { z } from 'zod';
 import { GateChecklist } from '@/components/gate-checklist';
+import { Seam } from '@/components/seam';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import { Classification, DraftOutput, GateDecision, GroundednessReport, ValidatorReport } from '@/lib/contracts';
@@ -32,6 +33,7 @@ function verdict(r: TraceResult): { title: string; detail: string } {
 /** Step-by-step pipeline trace (dashboard simulator and public demo). */
 export function TraceView({ result, ms, ticketHref, note }: { result: TraceResult; ms?: number; ticketHref: string | null; note?: string }) {
   const v = verdict(result);
+  const gate = GateDecision.safeParse(result.gate).data;
   return (
     <div className="space-y-6">
       {note && <p role="status" className="rounded-lg bg-muted px-3 py-2 text-sm">{note}</p>}
@@ -43,6 +45,7 @@ export function TraceView({ result, ms, ticketHref, note }: { result: TraceResul
         </div>
         {ticketHref && <Link href={ticketHref} className={buttonVariants({ variant: 'outline', size: 'sm' })}>Open ticket</Link>}
       </div>
+      {gate && <Seam checks={gate.checks} draw className="h-6 w-full gap-1.5" />}
       {result.draft && (
         <div className="rounded-xl rounded-br-sm bg-secondary p-4">
           <p className="mb-1 text-sm text-muted-foreground">Drafted reply</p>
@@ -141,7 +144,7 @@ function describe(step: string, data: unknown): { title: string; body: ReactNode
     }
     case 'gate': {
       const d = GateDecision.safeParse(data).data;
-      return say('The gate decides', d && <GateChecklist gate={d} draw />);
+      return say('The gate decides', d && <GateChecklist gate={d} seam={false} />);
     }
     default:
       return say(humanize(step), null);

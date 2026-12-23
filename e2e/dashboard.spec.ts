@@ -34,7 +34,7 @@ test('owner edits and approves a draft → human draft version + queued outbox r
   await page.getByRole('link', { name: new RegExp(subject) }).click();
   await expect(page).toHaveURL(new RegExp(`/tickets/${ticketId}$`));
   const gate = page.getByRole('list', { name: 'Gate checks' });
-  await expect(gate.getByText('Failed: No risk flags')).toBeAttached();
+  await expect(gate.getByText('Failed: Risk flagged')).toBeAttached();
 
   await page.getByRole('button', { name: 'Edit & approve' }).click();
   const reply = page.getByRole('textbox', { name: 'Reply' });
@@ -42,14 +42,14 @@ test('owner edits and approves a draft → human draft version + queued outbox r
   await page.getByRole('button', { name: 'Approve edited reply' }).click();
   await expect(page.getByText('Approved — reply queued for sending.')).toBeVisible();
 
-  await expect(page.getByText('approved', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Approved', { exact: true }).first()).toBeVisible();
   const { data: outbox } = await admin.from('outbox').select('status, body, reply_to_provider_message_id').eq('ticket_id', ticketId);
   expect(outbox).toEqual([{ status: 'queued', body: 'Sorry! Please send a photo of the strap and we will sort it out.', reply_to_provider_message_id: 'gm-e2e' }]);
   const { data: drafts } = await admin.from('drafts').select('version, author').eq('ticket_id', ticketId).order('version');
   expect(drafts).toEqual([{ version: 1, author: 'ai' }, { version: 2, author: 'human' }]);
   // Timeline shows who did it.
   await expect(page.getByText(/^approved$/i).last()).toBeVisible();
-  await expect(page.getByText(/by user:/).first()).toBeVisible();
+  await expect(page.getByTitle(/^user:/).first()).toBeVisible();
 });
 
 test('owner rejects with a reason; no outbox row', async ({ page, context }) => {
@@ -79,7 +79,7 @@ test('KB: a document with placeholders cannot be activated', async ({ page, cont
   const title = `E2E doc ${Date.now()}`;
   await page.getByRole('textbox', { name: 'Title' }).fill(title);
   await page.getByRole('textbox', { name: 'Content (markdown)' }).fill('Delivery inside Dhaka costs {{DELIVERY_FEE_DHAKA}}.');
-  await expect(page.getByText(/1 placeholder\(s\) left/)).toBeVisible();
+  await expect(page.getByText(/Fill in 1 blank before/)).toBeVisible();
   await page.getByRole('checkbox', { name: /Active/ }).check();
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText(/Fill these before activating: \{\{DELIVERY_FEE_DHAKA\}\}/)).toBeVisible();
@@ -95,11 +95,11 @@ test('simulator: real pipeline dry run → ticket in queue → approve records a
   test.setTimeout(180_000);
   await signIn(context, OWNER);
   await page.goto('/simulator');
-  await page.getByRole('button', { name: 'Angry' }).click();
-  await page.getByRole('button', { name: 'Run (dry run)' }).click();
-  await expect(page.getByText('Open ticket →')).toBeVisible({ timeout: 120_000 });
-  await expect(page.getByText(/would auto-send: no/)).toBeVisible();
-  await page.getByText('Open ticket →').click();
+  await page.getByRole('button', { name: 'Angry customer' }).click();
+  await page.getByRole('button', { name: 'Run message' }).click();
+  await expect(page.getByRole('link', { name: 'Open ticket' })).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByRole('region', { name: 'Pipeline trace' }).getByText('Held for a person').first()).toBeVisible();
+  await page.getByRole('link', { name: 'Open ticket' }).click();
   await page.waitForURL(/\/tickets\/[0-9a-f-]{36}$/);
   const ticketId = page.url().split('/').pop()!;
   await page.getByRole('button', { name: 'Approve as is' }).click();
@@ -113,13 +113,13 @@ test.describe('public demo (no login)', () => {
     await page.goto('/demo');
     await expect(page).toHaveURL(/\/demo$/); // not bounced to /login
     await expect(page.getByRole('heading', { name: /knows when to stop/ })).toBeVisible();
-    await page.getByRole('button', { name: 'Angry' }).click();
-    const run = page.getByRole('button', { name: 'Run the agent (dry run)' });
+    await page.getByRole('button', { name: 'Angry customer' }).click();
+    const run = page.getByRole('button', { name: 'Run it live' });
     await expect(run).toBeEnabled({ timeout: 30_000 }); // Turnstile (test key) issued a token
     await run.click();
     // Live trace, recorded replay, or "unavailable" (CI has no AI keys) — never a bot-check failure.
     const trace = page.getByRole('region', { name: 'Pipeline trace' });
-    await expect(trace.getByText(/Open ticket|recorded|No recorded run/).first()).toBeVisible({ timeout: 60_000 });
+    await expect(trace.getByText(/Live run|Showing a recorded|No recorded run/).first()).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText('Bot check failed')).toHaveCount(0);
   });
 

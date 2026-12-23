@@ -1,11 +1,15 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { cn } from 'cn';
+import { LeadFacts } from '@/components/lead-facts';
+import { EmptyState, PageHeader } from '@/components/page';
 import { Classification } from '@/lib/contracts';
-import { age, humanize } from '@/lib/format';
+import { age } from '@/lib/format';
 import { hasRole, requirePageMember } from '@/server/auth/requireMember';
 import { userDb } from '@/server/db/user';
 import { setLeadStatus } from './actions';
+
+export const metadata: Metadata = { title: 'Leads' };
 
 const STATUSES = ['new', 'contacted', 'won', 'lost'] as const;
 const Lead = Classification.shape.lead.unwrap();
@@ -21,53 +25,49 @@ export default async function LeadsPage() {
     .order('created_at', { ascending: false })
     .limit(200);
   if (error) throw error;
+  const groups = STATUSES.map((s) => ({ status: s, items: leads.filter((t) => (t.lead_status ?? 'new') === s) })).filter((g) => g.items.length);
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-xl font-semibold">Leads</h1>
-        <p className="text-sm text-muted-foreground">Custom and bulk inquiries. The agent never quotes prices or dates for these — the owner replies personally.</p>
-      </div>
-      {!leads.length ? (
-        <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">No custom or bulk inquiries yet.</p>
-      ) : (
-        <ul className="space-y-2">
-          {leads.map((t) => {
-            const lead = Lead.safeParse(t.lead).data;
-            const status = t.lead_status ?? 'new';
-            return (
-              <li key={t.id} className="space-y-2 rounded-xl border p-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Link href={`/tickets/${t.id}`} className="font-medium hover:underline">{t.subject || '(no subject)'}</Link>
-                  <Badge variant={status === 'won' ? 'default' : status === 'lost' ? 'outline' : 'secondary'}>{status}</Badge>
-                  <span className="ml-auto text-xs text-muted-foreground">{age(t.created_at)} ago</span>
-                </div>
-                <p className="text-sm text-muted-foreground">{t.customer?.email ?? 'unknown sender'}</p>
-                {lead && (
-                  <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm sm:grid-cols-4">
-                    <dt className="text-muted-foreground">Quantity</dt><dd>{lead.quantity ?? '—'}</dd>
-                    <dt className="text-muted-foreground">Deadline</dt><dd>{lead.deadline ?? '—'}</dd>
-                    <dt className="text-muted-foreground">Organisation</dt><dd>{humanize(lead.organizationType)}</dd>
-                    <dt className="text-muted-foreground">Budget mentioned</dt><dd>{lead.budgetMentioned ? 'yes' : 'no'}</dd>
-                    {lead.customization && (<><dt className="text-muted-foreground">Customisation</dt><dd className="col-span-1 sm:col-span-3">{lead.customization}</dd></>)}
-                  </dl>
-                )}
-                {canEdit && (
-                  <div className="flex flex-wrap gap-1" role="group" aria-label="Lead status">
-                    {STATUSES.map((s) => (
-                      <form key={s} action={setLeadStatus}>
-                        <input type="hidden" name="ticketId" value={t.id} />
-                        <input type="hidden" name="status" value={s} />
-                        <Button type="submit" size="xs" variant={s === status ? 'default' : 'outline'} aria-pressed={s === status}>{s}</Button>
-                      </form>
-                    ))}
+    <div className="space-y-8">
+      <PageHeader title="Leads">Custom and bulk inquiries. The AI never quotes a price or a date for these, so each one needs a personal reply.</PageHeader>
+      {!leads.length && <EmptyState title="Nothing here yet">When a customer asks for a custom or bulk order, their quantity, deadline and customisation are listed here.</EmptyState>}
+      {groups.map((g) => (
+        <section key={g.status} className="space-y-3">
+          <h2 className="text-xl font-semibold capitalize">{g.status} <span className="font-normal text-muted-foreground">({g.items.length})</span></h2>
+          <ul className="divide-y rounded-lg border bg-card">
+            {g.items.map((t) => {
+              const lead = Lead.safeParse(t.lead).data;
+              return (
+                <li key={t.id} className="grid gap-4 p-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] md:gap-8">
+                  <div className="min-w-0">
+                    <Link href={`/tickets/${t.id}`} className="text-base font-semibold break-words underline-offset-4 hover:underline">{t.subject || '(no subject)'}</Link>
+                    <p className="truncate text-sm text-muted-foreground">{t.customer?.email ?? 'Unknown sender'}</p>
+                    <p className="text-sm text-muted-foreground">{age(t.created_at)} ago</p>
                   </div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
+                  {lead ? <LeadFacts lead={lead} className="grid-cols-[7rem_1fr] content-start" /> : <p className="text-sm text-muted-foreground">No order details were found in the message.</p>}
+                  {canEdit && (
+                    <div className="flex self-start overflow-hidden rounded-lg border border-input" role="group" aria-label={`Status of ${t.subject || 'this lead'}`}>
+                      {STATUSES.map((s) => (
+                        <form key={s} action={setLeadStatus} className="flex-1 not-first:border-l not-first:border-input">
+                          <input type="hidden" name="ticketId" value={t.id} />
+                          <input type="hidden" name="status" value={s} />
+                          <button
+                            type="submit"
+                            aria-pressed={s === g.status}
+                            className={cn('h-11 w-full px-3 text-sm capitalize -outline-offset-2 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring md:h-8', s === g.status && 'bg-primary font-semibold text-primary-foreground hover:bg-primary')}
+                          >
+                            {s}
+                          </button>
+                        </form>
+                      ))}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }

@@ -1,11 +1,20 @@
+import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
+import { EmptyState, PageHeader } from '@/components/page';
+import { daysAgoIso } from '@/lib/format';
 import { computeInsights } from '@/lib/insights';
-import { daysAgoIso, humanize } from '@/lib/format';
+import { intentLabel } from '@/lib/labels';
 import { requirePageMember } from '@/server/auth/requireMember';
 import { userDb } from '@/server/db/user';
 
+export const metadata: Metadata = { title: 'Insights' };
+
 const DAYS = 30;
-const pct = (x: number | null) => (x === null ? '—' : `${Math.round(x * 100)}%`);
-const mins = (x: number | null) => (x === null ? '—' : x < 90 ? `${Math.round(x)} min` : `${(x / 60).toFixed(1)} h`);
+const pct = (x: number | null) => (x === null ? 'No data' : `${Math.round(x * 100)}%`);
+const mins = (x: number | null) => (x === null ? 'No data' : x < 90 ? `${Math.round(x)} min` : `${(x / 60).toFixed(1)} h`);
+
+const dayFmt = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const day = (d: string) => dayFmt.format(new Date(d)); // already a Dhaka calendar day
 
 export default async function InsightsPage() {
   const m = await requirePageMember();
@@ -22,102 +31,112 @@ export default async function InsightsPage() {
   const maxDay = Math.max(1, ...r.perDay.map((d) => d.count));
   const maxIntent = Math.max(1, ...r.intentMix.map((d) => d.count));
 
+  const approved = r.approvals.reduce((n, a) => n + a.approved, 0);
+  const unedited = r.approvals.reduce((n, a) => n + a.unedited, 0);
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold">Insights</h1>
-        <p className="text-sm text-muted-foreground">Last {DAYS} days · real channels only (simulator excluded) · auto-send is measured in shadow mode.</p>
-      </div>
+    <div className="space-y-8">
+      <PageHeader title="Insights">The last {DAYS} days of real messages. Simulator runs aren&apos;t counted.</PageHeader>
 
-      <section aria-label="Headline metrics" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        <Stat label="Tickets" value={String(r.total)} />
-        <Stat label="Would auto-send" value={pct(r.wouldAutosendRate)} hint={`of ${r.gatedCount} gated`} />
-        <Stat label="Median time to draft" value={mins(r.medianMinutesToDraft)} />
-        <Stat label="Median time to send" value={mins(r.medianMinutesToSend)} hint="includes human review" />
-        <Stat label="Fallback model used" value={pct(r.fallbackRate)} hint="of AI calls" />
-        <Stat label="Errors" value={String(r.errors)} hint="error tickets + failed AI calls" />
+      <section aria-label="Headline metrics">
+        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border lg:grid-cols-4">
+          <Stat label="Messages" value={String(r.total)} hint={`${r.gatedCount} went through the gate`} />
+          <Stat label="Approved without edits" value={pct(approved ? unedited / approved : null)} hint={`${unedited} of ${approved} approvals`} />
+          <Stat label="Safe to send without review" value={pct(r.wouldAutosendRate)} hint="Passed every gate check" />
+          <Stat label="Typical time to reply" value={mins(r.medianMinutesToSend)} hint={`Median, including review. Drafting: ${mins(r.medianMinutesToDraft)}`} />
+        </dl>
+        <p className="mt-3 text-sm text-muted-foreground">
+          Backup AI model used for {r.fallbackRate === null ? 'no calls yet' : `${pct(r.fallbackRate)} of calls`}. {r.errors ? <span className="font-medium text-destructive">{r.errors} {r.errors === 1 ? 'error' : 'errors'}</span> : 'No errors'} (failed messages and AI calls).
+        </p>
       </section>
 
-      <section className="space-y-2 rounded-xl border p-4">
-        <h2 className="font-semibold">Tickets per day</h2>
-        <svg viewBox={`0 0 ${DAYS * 12} 100`} className="h-32 w-full" preserveAspectRatio="none" role="img" aria-label={`Tickets per day over ${DAYS} days, peak ${maxDay}`}>
-          <line x1="0" y1="99.5" x2={DAYS * 12} y2="99.5" className="stroke-border" strokeWidth="1" vectorEffect="non-scaling-stroke" />
-          {r.perDay.map((d, i) => {
-            const h = (d.count / maxDay) * 92;
-            return (
-              <g key={d.day}>
-                {/* Full-height hit target, larger than the bar, carries the tooltip. */}
-                <rect x={i * 12} y="0" width="12" height="100" fill="transparent">
-                  <title>{`${d.day}: ${d.count} ticket${d.count === 1 ? '' : 's'}`}</title>
-                </rect>
-                {d.count > 0 && <rect x={i * 12 + 1} y={100 - h} width="10" height={h} rx="2" className="pointer-events-none fill-primary" />}
-              </g>
-            );
-          })}
-        </svg>
-        <div className="flex justify-between text-xs text-muted-foreground">
-          <span>{r.perDay[0]?.day}</span>
-          <span>peak {maxDay}/day</span>
-          <span>{r.perDay.at(-1)?.day}</span>
-        </div>
-        <details className="text-sm">
-          <summary className="cursor-pointer text-muted-foreground">Show as table</summary>
-          <table className="mt-2 w-full text-left text-xs">
-            <thead><tr><th className="font-medium">Day (Dhaka)</th><th className="font-medium">Tickets</th></tr></thead>
-            <tbody>{r.perDay.filter((d) => d.count).map((d) => <tr key={d.day}><td>{d.day}</td><td>{d.count}</td></tr>)}</tbody>
-          </table>
-        </details>
-      </section>
+      <Panel title="Messages per day">
+        {!r.total ? <EmptyState title="No messages in this period" /> : (
+          <>
+            <div className="grid grid-cols-[auto_1fr] gap-x-3 text-sm text-muted-foreground tabular-nums">
+              <div aria-hidden className="flex h-44 flex-col justify-between text-right leading-none"><span>{maxDay}</span><span>0</span></div>
+              <div role="img" aria-label={`Messages per day over ${DAYS} days. Busiest day: ${maxDay}.`} className="flex h-44 items-stretch border-t border-b border-t-border border-b-input">
+                {r.perDay.map((d, i) => (
+                  // The full-height column is the hover target; the bar inside is the mark.
+                  <div key={d.day} className="group relative flex flex-1 items-end px-px hover:bg-muted">
+                    {d.count > 0 && <div className="mx-auto w-full max-w-5 rounded-t-sm bg-primary" style={{ height: `${(d.count / maxDay) * 100}%` }} />}
+                    <span className={`pointer-events-none absolute bottom-full z-10 mb-1 hidden rounded-md bg-foreground px-2 py-1 whitespace-nowrap text-background group-hover:block ${i < DAYS / 2 ? 'left-0' : 'right-0'}`}>
+                      <strong className="font-semibold">{d.count}</strong> on {day(d.day)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <span />
+              <div aria-hidden className="mt-2 flex justify-between">
+                {[0, 10, 20, DAYS - 1].map((i) => <span key={i}>{r.perDay[i] && day(r.perDay[i].day)}</span>)}
+              </div>
+            </div>
+            <details className="text-sm">
+              <summary className="w-fit text-muted-foreground">Show as a table</summary>
+              <table className="mt-3 text-left tabular-nums">
+                <thead><tr><th className="pr-8 font-semibold">Day</th><th className="font-semibold">Messages</th></tr></thead>
+                <tbody>{r.perDay.filter((d) => d.count).map((d) => <tr key={d.day}><td className="pr-8">{day(d.day)}</td><td>{d.count}</td></tr>)}</tbody>
+              </table>
+            </details>
+          </>
+        )}
+      </Panel>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <section className="space-y-2 rounded-xl border p-4">
-          <h2 className="font-semibold">Intent mix</h2>
-          {!r.intentMix.length ? <p className="text-sm text-muted-foreground">No classified tickets yet.</p> : (
-            <table className="w-full text-sm">
+      <div className="grid gap-8 lg:grid-cols-2">
+        <Panel title="What customers write about">
+          {!r.intentMix.length ? <p className="text-muted-foreground">No messages have been classified yet.</p> : (
+            <table className="w-full">
+              <thead className="sr-only"><tr><th>Kind of message</th><th>Share</th><th>Messages</th></tr></thead>
               <tbody>
                 {r.intentMix.map((x) => (
                   <tr key={x.intent}>
-                    <td className="w-40 py-1 pr-2">{humanize(x.intent)}</td>
-                    <td className="py-1">
-                      <div className="h-2 rounded-r bg-primary" style={{ width: `${(x.count / maxIntent) * 100}%` }} aria-hidden />
-                    </td>
-                    <td className="w-10 py-1 pl-2 text-right tabular-nums">{x.count}</td>
+                    <th scope="row" className="py-1.5 pr-4 text-left font-normal">{intentLabel(x.intent)}</th>
+                    <td className="w-2/5 py-1.5"><div className="h-2.5 rounded-r-sm bg-primary" style={{ width: `${(x.count / maxIntent) * 100}%` }} aria-hidden /></td>
+                    <td className="w-12 py-1.5 text-right tabular-nums">{x.count}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           )}
-        </section>
+        </Panel>
 
-        <section className="space-y-2 rounded-xl border p-4">
-          <h2 className="font-semibold">Approved without edits</h2>
-          <p className="text-xs text-muted-foreground">The evidence for turning auto-send on per intent (ADR 0004 / Phase 6).</p>
-          {!r.approvals.length ? <p className="text-sm text-muted-foreground">No approvals yet.</p> : (
-            <table className="w-full text-left text-sm">
-              <thead><tr className="text-xs text-muted-foreground"><th className="font-medium">Intent</th><th className="font-medium">Approved</th><th className="font-medium">No edits</th></tr></thead>
-              <tbody>
+        <Panel title="Approved without edits">
+          <p className="text-muted-foreground">When a kind of message is approved unchanged again and again, it may be ready for auto-send.</p>
+          {!r.approvals.length ? <p>No replies have been approved yet.</p> : (
+            <table className="w-full text-left">
+              <thead className="text-muted-foreground"><tr className="border-b"><th className="py-2 font-normal">Kind of message</th><th className="py-2 text-right font-normal">Approved</th><th className="py-2 text-right font-normal">Unchanged</th></tr></thead>
+              <tbody className="divide-y">
                 {r.approvals.map((a) => (
                   <tr key={a.intent}>
-                    <td className="py-1">{humanize(a.intent)}</td>
-                    <td className="py-1 tabular-nums">{a.approved}</td>
-                    <td className="py-1 tabular-nums">{pct(a.unedited / a.approved)} <span className="text-muted-foreground">({a.unedited})</span></td>
+                    <th scope="row" className="py-2 font-normal">{intentLabel(a.intent)}</th>
+                    <td className="py-2 text-right tabular-nums">{a.approved}</td>
+                    <td className="py-2 text-right tabular-nums">{a.unedited} ({pct(a.unedited / a.approved)})</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           )}
-        </section>
+        </Panel>
       </div>
     </div>
   );
 }
 
-function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+function Panel({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="rounded-xl border p-3">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="text-2xl font-semibold tabular-nums">{value}</p>
-      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+    <section className="space-y-4 rounded-lg border bg-card p-5">
+      <h2 className="text-xl font-semibold">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function Stat({ label, value, hint }: { label: string; value: string; hint: string }) {
+  return (
+    <div className="flex flex-col bg-card p-4">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="mt-1 text-3xl leading-tight font-semibold font-stretch-90%">{value}</dd>
+      <dd className="mt-auto pt-1 text-sm text-muted-foreground">{hint}</dd>
     </div>
   );
 }

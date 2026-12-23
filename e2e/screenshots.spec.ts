@@ -17,9 +17,9 @@ test('capture README screenshots', async ({ page }) => {
   await hideDevBadge();
   await page.screenshot({ path: 'docs/screenshots/demo.png' });
 
-  await page.getByRole('button', { name: 'Injection' }).click();
-  await page.getByRole('button', { name: 'Run the agent (dry run)' }).click({ timeout: 30_000 });
-  await page.getByText('Open ticket →').waitFor({ timeout: 90_000 });
+  await page.getByRole('button', { name: 'Prompt injection' }).click();
+  await page.getByRole('button', { name: 'Run it live' }).click({ timeout: 30_000 });
+  await page.getByText(/Live run|Showing a recorded/).waitFor({ timeout: 90_000 });
   await page.getByRole('region', { name: 'Pipeline trace' }).screenshot({ path: 'docs/screenshots/trace.png' });
 
   await page.goto(`/demo/tickets/${await pick('custom_bulk_order')}`);

@@ -40,7 +40,7 @@ export function ReviewPanel(p: { ticketId: string; draftId: string | null; draft
     <div className="space-y-5">
       {reviewable && p.status === 'needs_review' && p.draftId && (
         // On phones and tablets this sits above the tab bar, so approving never needs a scroll.
-        <div className="fixed inset-x-0 bottom-(--tabbar) z-10 flex gap-2 border-t bg-card p-3 lg:static lg:border-0 lg:p-0">
+        <div className="fixed inset-x-0 bottom-(--tabbar) z-10 mb-0! flex gap-2 border-t bg-card p-3 lg:static lg:mb-5! lg:border-0 lg:p-0">
           <form action={approve} className="flex-1 lg:flex-none">
             <input type="hidden" name="ticketId" value={p.ticketId} />
             <input type="hidden" name="draftId" value={p.draftId} />
