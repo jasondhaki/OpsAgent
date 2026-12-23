@@ -2,27 +2,23 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
+/* Dark mode follows the device setting; there is no toggle. */
+@custom-variant dark (@media (prefers-color-scheme: dark));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-geist-sans);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
+  --font-sans: var(--font-anek), system-ui, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
+  --font-heading: var(--font-sans);
+  --color-dye: var(--dye);
+  --color-dye-foreground: var(--dye-foreground);
+  --color-dye-muted: var(--dye-muted);
+  --color-pass: var(--pass);
+  --color-pass-soft: var(--pass-soft);
+  --color-held: var(--held);
+  --color-held-soft: var(--held-soft);
+  --color-held-mark: var(--held-mark);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -48,83 +44,138 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/*
+ * Palette: indigo dye, madder red, jute-leaf green and turmeric on washed cloth.
+ *   dye   brand surface and primary actions
+ *   pass  a gate check held          held  waiting for a person (normal, not an error)
+ *   destructive  risk flags, errors, irreversible actions only
+ */
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  color-scheme: light dark;
+  --background: #f4f6fa;
+  --foreground: #162040;
+  --card: #ffffff;
+  --card-foreground: #162040;
+  --popover: #ffffff;
+  --popover-foreground: #162040;
+  --primary: #263b7a;
+  --primary-foreground: #ffffff;
+  --secondary: #e6eaf4;
+  --secondary-foreground: #263b7a;
+  --muted: #ebeef5;
+  --muted-foreground: #55607c;
+  --accent: #e6eaf4;
+  --accent-foreground: #162040;
+  --destructive: #b01f3a;
+  --border: #d8deea;
+  --input: #858fa9;
+  --ring: #5b74c4;
+  --dye: #1e2f66;
+  --dye-foreground: #ffffff;
+  --dye-muted: #b9c5ea;
+  --pass: #1c734a;
+  --pass-soft: #e1f2e9;
+  --held: #7a4a00;
+  --held-soft: #fdf0d2;
+  --held-mark: #c47a00;
+  --radius: 0.5rem;
 }
 
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0f1529;
+    --foreground: #e7ebf6;
+    --card: #171f3a;
+    --card-foreground: #e7ebf6;
+    --popover: #1b2443;
+    --popover-foreground: #e7ebf6;
+    --primary: #aebff5;
+    --primary-foreground: #111a38;
+    --secondary: #27325a;
+    --secondary-foreground: #d5deff;
+    --muted: #212b4b;
+    --muted-foreground: #a5b0cc;
+    --accent: #27325a;
+    --accent-foreground: #e7ebf6;
+    --destructive: #ff8d9c;
+    --border: #2c3760;
+    --input: #65729f;
+    --ring: #8fa5ee;
+    --dye: #18244d;
+    --dye-foreground: #ffffff;
+    --dye-muted: #aebbe4;
+    --pass: #6acb9a;
+    --pass-soft: #15382d;
+    --held: #f5c465;
+    --held-soft: #3a2d12;
+    --held-mark: #e5a335;
+  }
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
+  html {
+    @apply font-sans;
+  }
   body {
     @apply bg-background text-foreground;
   }
-  html {
-    @apply font-sans;
+  h1, h2, h3 {
+    font-stretch: 88%;
+    text-wrap: balance;
+  }
+  summary {
+    @apply cursor-pointer rounded-sm;
+  }
+  a:focus-visible, summary:focus-visible, select:focus-visible, input[type='checkbox']:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* A native checkbox drawn as a switch: still a checkbox to forms and screen readers. */
+  .switch {
+    @apply relative h-6 w-10 shrink-0 cursor-pointer appearance-none rounded-full bg-input transition-colors disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .switch::before {
+    content: '';
+    @apply absolute top-1 left-1 size-4 rounded-full bg-card transition-transform;
+  }
+  .switch:checked {
+    @apply bg-primary;
+  }
+  .switch:checked::before {
+    transform: translateX(1rem);
+  }
+
+  /* The seam: one stitch per gate check. Laid flat = passed, sprung loose = held. */
+  .stitch {
+    @apply h-1 max-w-8 flex-1 rounded-full bg-pass;
+  }
+  .stitch[data-loose] {
+    @apply bg-held-mark;
+    transform: rotate(-52deg);
+  }
+  .seam-draw .stitch {
+    animation: stitch 260ms ease-out both;
+    animation-delay: calc(var(--i) * 55ms);
+  }
+}
+
+@keyframes stitch {
+  from {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
   }
 }

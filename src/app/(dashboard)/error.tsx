@@ -4,13 +4,13 @@ import { Button } from '@/components/ui/button';
 
 export default function DashboardError({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
   return (
-    <div role="alert" className="flex flex-col items-start gap-3 py-10">
-      <h2 className="text-lg font-semibold">Something went wrong</h2>
-      <p className="text-sm text-muted-foreground">
-        {error.message === 'forbidden' ? 'You do not have permission for that.' : 'The error was logged. Try again.'}
-        {error.digest && <span className="ml-1 font-mono text-xs">({error.digest})</span>}
+    <div role="alert" className="flex flex-col items-start gap-4 py-10">
+      <h1 className="text-3xl font-semibold">This page didn&apos;t load</h1>
+      <p className="max-w-[60ch] text-muted-foreground">
+        {error.message === 'forbidden' ? "Your account doesn't have permission to do that. Ask the owner to change your role." : 'The error was logged and nothing was sent to a customer. Try loading the page again.'}
       </p>
-      <Button onClick={retry} variant="outline">Try again</Button>
+      {error.digest && <p className="text-sm text-muted-foreground">Error reference: {error.digest}</p>}
+      <Button onClick={retry}>Try again</Button>
     </div>
   );
 }

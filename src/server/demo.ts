@@ -30,6 +30,12 @@ async function replay(db: Db, sampleKey: string | null, why: string): Promise<De
   return { mode: 'replay', result: row.result as unknown as ProcessResult, ticketId: row.ticket_id, note: `${why} Showing a recorded live run of the "${label}" sample instead.` };
 }
 
+/** The latest recorded run of each sample, so the demo opens on a real result instead of an empty box. */
+export async function demoRecordings(db: Db): Promise<Record<string, { result: ProcessResult; ticketId: string | null }>> {
+  const { data } = await db.from('demo_traces').select('sample_key, ticket_id, result');
+  return Object.fromEntries((data ?? []).map((r) => [r.sample_key, { result: r.result as unknown as ProcessResult, ticketId: r.ticket_id }]));
+}
+
 /**
  * Public demo run: always dry-run in the demo org (is_demo ⇒ the gate never auto-sends and the DB
  * refuses outbox rows). Caller must have verified Turnstile.
@@ -37,7 +43,8 @@ async function replay(db: Db, sampleKey: string | null, why: string): Promise<De
 export async function runDemo(deps: PipelineDeps, i: { visitorKey: string; subject: string; body: string; sampleKey: string | null }): Promise<DemoResponse> {
   const { db } = deps;
   const sample = sampleByKey(i.sampleKey);
-  const isSample = !!sample && sample.body === i.body.trim();
+  // Recordings are shown to every visitor, so only an untouched sample may replace one: an edited subject also steers the model.
+  const isSample = !!sample && sample.body === i.body.trim() && sample.subject === i.subject.trim();
   if (!(await allow(db, `demo:ip:${i.visitorKey}`, 86_400, DEMO_PER_IP_PER_DAY))) return replay(db, sample?.key ?? null, `You've used your ${DEMO_PER_IP_PER_DAY} live runs for today.`);
   if (!(await allow(db, 'demo:global', 86_400, DEMO_GLOBAL_PER_DAY))) return replay(db, sample?.key ?? null, "Today's live demo budget is used up.");
 

@@ -1,8 +1,10 @@
 'use client';
 
+import { PencilIcon } from 'lucide-react';
+import Link from 'next/link';
 import { useActionState, useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Textarea } from '@/components/ui/textarea';
@@ -21,7 +23,7 @@ function useToastAction(action: (s: ActionState, f: FormData) => Promise<ActionS
   return [run, pending] as const;
 }
 
-export function ReviewPanel(p: { ticketId: string; draftId: string | null; draftBody: string; status: string; canReview: boolean; isOwner: boolean }) {
+export function ReviewPanel(p: { ticketId: string; draftId: string | null; draftBody: string; status: string; question: string; nextId: string | null; canReview: boolean; isOwner: boolean }) {
   const [open, setOpen] = useState(false);
   const [body, setBody] = useState(p.draftBody);
   const [approve, approving] = useToastAction(approveAction, () => setOpen(false));
@@ -30,15 +32,19 @@ export function ReviewPanel(p: { ticketId: string; draftId: string | null; draft
   const [saveAnswer, saving] = useToastAction(saveAnswerAction);
 
   const reviewable = p.canReview && (p.status === 'needs_review' || p.status === 'error');
+  const finished = ['approved', 'sent', 'rejected', 'closed'].includes(p.status);
+  const canSave = p.isOwner && (p.status === 'approved' || p.status === 'sent');
+  if (!reviewable && !finished) return null;
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-5">
       {reviewable && p.status === 'needs_review' && p.draftId && (
-        <div className="flex flex-wrap gap-2">
-          <form action={approve}>
+        // On phones and tablets this sits above the tab bar, so approving never needs a scroll.
+        <div className="fixed inset-x-0 bottom-(--tabbar) z-10 mb-0! flex gap-2 border-t bg-card p-3 lg:static lg:mb-5! lg:border-0 lg:p-0">
+          <form action={approve} className="flex-1 lg:flex-none">
             <input type="hidden" name="ticketId" value={p.ticketId} />
             <input type="hidden" name="draftId" value={p.draftId} />
-            <Button type="submit" disabled={approving}>{approving ? 'Approving…' : 'Approve as is'}</Button>
+            <Button type="submit" size="lg" className="w-full" disabled={approving || regenerating}>{approving ? 'Approving…' : 'Approve as is'}</Button>
           </form>
           <Sheet
             open={open}
@@ -47,21 +53,24 @@ export function ReviewPanel(p: { ticketId: string; draftId: string | null; draft
               setOpen(o);
             }}
           >
-            <SheetTrigger render={<Button variant="outline">Edit & approve</Button>} />
-            <SheetContent side="right" className="w-full sm:max-w-lg">
-              <form action={approve} className="flex h-full flex-col">
+            <SheetTrigger render={<Button variant="outline" size="lg" className="flex-1 lg:flex-none" disabled={regenerating}><PencilIcon aria-hidden /> Edit & approve</Button>} />
+            <SheetContent side="right" className="data-[side=right]:w-full data-[side=right]:sm:max-w-xl">
+              <form action={approve} className="flex h-full min-h-0 flex-col">
                 <SheetHeader>
                   <SheetTitle>Edit reply</SheetTitle>
-                  <SheetDescription>Your edit is saved as a new version and sent instead of the AI draft.</SheetDescription>
+                  <SheetDescription>Your version is sent instead of the AI draft.</SheetDescription>
                 </SheetHeader>
-                <div className="flex-1 px-4">
+                <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4">
+                  {p.question && (
+                    <blockquote className="max-h-32 shrink-0 overflow-y-auto rounded-lg bg-muted p-3 whitespace-pre-wrap text-muted-foreground">{p.question}</blockquote>
+                  )}
                   <input type="hidden" name="ticketId" value={p.ticketId} />
                   <input type="hidden" name="draftId" value={p.draftId} />
                   <Label htmlFor="body" className="sr-only">Reply</Label>
-                  <Textarea id="body" name="body" value={body} onChange={(e) => setBody(e.target.value)} className="h-[55vh]" maxLength={4000} />
+                  <Textarea id="body" name="body" value={body} onChange={(e) => setBody(e.target.value)} className="min-h-56 flex-1 resize-none md:text-base" maxLength={4000} />
                 </div>
                 <SheetFooter>
-                  <Button type="submit" disabled={approving || !body.trim()}>{approving ? 'Approving…' : 'Approve edited reply'}</Button>
+                  <Button type="submit" size="lg" disabled={approving || !body.trim()}>{approving ? 'Approving…' : 'Approve edited reply'}</Button>
                 </SheetFooter>
               </form>
             </SheetContent>
@@ -70,29 +79,32 @@ export function ReviewPanel(p: { ticketId: string; draftId: string | null; draft
       )}
 
       {reviewable && (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <form action={regenerate} className="space-y-2 rounded-xl border p-3">
+        <div className="grid gap-6 border-t pt-5 sm:grid-cols-2">
+          <form action={regenerate} className="flex flex-col items-start gap-2">
             <input type="hidden" name="ticketId" value={p.ticketId} />
-            <Label htmlFor="instruction">Regenerate with an instruction (optional)</Label>
-            <Textarea id="instruction" name="instruction" maxLength={500} placeholder="e.g. Ask which colour they want" />
-            <Button type="submit" variant="outline" size="sm" disabled={regenerating}>{regenerating ? 'Regenerating…' : 'Regenerate'}</Button>
+            <Label htmlFor="instruction">Ask for a new draft</Label>
+            <Textarea id="instruction" name="instruction" maxLength={500} placeholder="Optional instruction, e.g. ask which colour they want" />
+            <Button type="submit" variant="outline" size="sm" disabled={regenerating || approving}>{regenerating ? 'Writing a new draft…' : 'Regenerate'}</Button>
           </form>
-          <form action={reject} className="space-y-2 rounded-xl border p-3">
+          <form action={reject} className="flex flex-col items-start gap-2">
             <input type="hidden" name="ticketId" value={p.ticketId} />
-            <Label htmlFor="reason">Reject (no reply is sent)</Label>
+            <Label htmlFor="reason">Reject without replying</Label>
             <Textarea id="reason" name="reason" required maxLength={500} placeholder="Reason, e.g. handled by phone" />
             <Button type="submit" variant="destructive" size="sm" disabled={rejecting}>{rejecting ? 'Rejecting…' : 'Reject'}</Button>
           </form>
         </div>
       )}
 
-      {p.isOwner && (p.status === 'approved' || p.status === 'sent') && (
-        <form action={saveAnswer}>
-          <input type="hidden" name="ticketId" value={p.ticketId} />
-          <Button type="submit" variant="secondary" size="sm" disabled={saving}>
-            {saving ? 'Saving…' : 'Save as approved answer (adds to knowledge base)'}
-          </Button>
-        </form>
+      {finished && (
+        <div className="flex flex-wrap gap-2 border-t pt-5">
+          <Link href={p.nextId ? `/tickets/${p.nextId}` : '/queue'} className={buttonVariants()}>{p.nextId ? 'Review the next ticket' : 'Back to the queue'}</Link>
+          {canSave && (
+            <form action={saveAnswer}>
+              <input type="hidden" name="ticketId" value={p.ticketId} />
+              <Button type="submit" variant="outline" disabled={saving}>{saving ? 'Saving…' : 'Add this answer to the knowledge base'}</Button>
+            </form>
+          )}
+        </div>
       )}
     </div>
   );

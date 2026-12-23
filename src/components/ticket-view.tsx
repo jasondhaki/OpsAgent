@@ -1,30 +1,21 @@
+import { ArrowLeftIcon } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { z } from 'zod';
+import { GateChecklist } from '@/components/gate-checklist';
+import { LeadFacts } from '@/components/lead-facts';
+import { StatusBadge } from '@/components/status-badge';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Classification, GateDecision, GroundednessReport, ValidatorReport } from '@/lib/contracts';
 import { formatDhaka, humanize } from '@/lib/format';
+import { actorLabel, eventLabel, holdReason, intentLabel, languageLabel, riskLabel, violationLabel } from '@/lib/labels';
 import type { Db } from '@/server/db/admin';
 
 const Citations = z.array(z.object({ chunkId: z.string(), title: z.string().nullable(), similarity: z.number().nullable() }));
 
-const GATE_LABELS: Record<string, string> = {
-  intent_allowed: 'Intent is eligible for auto-send',
-  no_risk_flags: 'No risk flags',
-  sentiment_ok: 'Sentiment positive or neutral',
-  urgency_ok: 'Not high urgency',
-  retrieval_strong: 'Strong knowledge-base match / verified order',
-  validator_passed: 'Validator passed',
-  grounded: 'Groundedness check: supported',
-  no_human_request: 'Model did not ask for a human',
-  thread_cap: 'Under the per-thread auto-reply cap',
-  primary_model: 'Drafted by the primary model',
-  customer_ok: 'Customer not blocked',
-};
-
-export type ReviewSlot = (p: { ticketId: string; draftId: string | null; draftBody: string; status: string }) => ReactNode;
+export type ReviewSlot = (p: { ticketId: string; draftId: string | null; draftBody: string; status: string; question: string }) => ReactNode;
 
 /**
  * Ticket detail (thread, draft, gate checklist, classification, checks, timeline), shared by the
@@ -51,149 +42,129 @@ export async function TicketView({ sb, orgId, id, back, review }: { sb: Db; orgI
     ? await sb.from('kb_chunks').select('id, content').eq('org_id', orgId).in('id', citations.map((c) => c.chunkId))
     : { data: [] };
 
+  const lang = t.language === 'bn' ? 'bn' : undefined;
+  const reason = t.status === 'needs_review' && gate ? holdReason(gate.checks) : null;
+  // About the AI draft, so only while that draft is the one up for approval.
+  const problems = t.status !== 'needs_review' || latest?.author !== 'ai' ? [] : [
+    ...(validator?.violations.map((v) => `${violationLabel(v.code)}: ${v.detail}`) ?? []),
+    ...(grounded?.unsupportedClaims.map((c) => `Not backed by a source: ${c}`) ?? []),
+  ];
+
   return (
-    <div className="space-y-4">
-      <div>
-        <Link href={back.href} className="text-sm text-muted-foreground hover:underline">← {back.label}</Link>
-        <h1 className="mt-1 text-xl font-semibold">{t.subject || '(no subject)'}</h1>
-        <p className="text-sm text-muted-foreground">{t.customer?.email ?? 'unknown sender'} · {t.channel}</p>
-        <div className="mt-2 flex flex-wrap gap-1">
-          <Badge variant="outline">{humanize(t.status)}</Badge>
-          {t.intent && <Badge variant="secondary">{humanize(t.intent)}</Badge>}
-          {t.risk_flags.map((f) => <Badge key={f} variant="destructive">{humanize(f)}</Badge>)}
+    // Room for the phone approve bar, which floats over the end of the page.
+    <div className={review ? 'space-y-6 pb-20 lg:pb-0' : 'space-y-6'}>
+      <header className="space-y-3">
+        <Link href={back.href} className="-ml-1 inline-flex min-h-11 items-center gap-1.5 rounded-md px-1 text-muted-foreground hover:text-foreground md:min-h-0">
+          <ArrowLeftIcon aria-hidden className="size-4" /> {back.label}
+        </Link>
+        <h1 className="text-3xl leading-tight font-semibold break-words">{t.subject || '(no subject)'}</h1>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <StatusBadge status={t.status} />
+          {t.intent && <Badge variant="secondary">{intentLabel(t.intent)}</Badge>}
+          {t.channel === 'simulator' && <Badge variant="outline">Simulator, never sent</Badge>}
+          {t.risk_flags.map((f) => <Badge key={f} variant="destructive">{riskLabel(f)}</Badge>)}
         </div>
-      </div>
+        {reason && <p className="text-base">Waiting for you because: <strong className="font-semibold">{reason}</strong></p>}
+      </header>
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
-        <div className="space-y-4">
-          <Card>
-            <CardHeader><CardTitle>Thread</CardTitle></CardHeader>
-            <CardContent className="space-y-3">
-              {messages?.map((msg) => (
-                <div key={msg.id} className={msg.direction === 'outbound' ? 'rounded-lg bg-muted p-3' : 'rounded-lg border p-3'}>
-                  <p className="mb-1 text-xs text-muted-foreground">{msg.direction === 'inbound' ? msg.from_address : 'Us'} · {formatDhaka(msg.created_at)}</p>
-                  <p className="whitespace-pre-wrap text-sm">{msg.body_text}</p>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="min-w-0 space-y-6">
+          <section aria-label="Conversation" className="space-y-3">
+            {messages?.map((msg) => {
+              const ours = msg.direction === 'outbound';
+              return (
+                <article key={msg.id} className={ours ? 'ml-8 rounded-xl rounded-br-sm bg-secondary p-4' : 'mr-8 rounded-xl rounded-bl-sm border bg-card p-4'}>
+                  <p className="mb-1.5 flex flex-wrap justify-between gap-x-3 text-sm text-muted-foreground">
+                    <span className="font-medium break-all text-foreground">{ours ? 'Your reply' : (msg.from_address ?? t.customer?.email ?? 'Unknown sender')}</span>
+                    <time dateTime={msg.created_at}>{formatDhaka(msg.created_at)}</time>
+                  </p>
+                  <p lang={lang} className="max-w-[70ch] text-base leading-relaxed break-words whitespace-pre-wrap">{msg.body_text}</p>
+                </article>
+              );
+            })}
+          </section>
 
-          <Card>
+          <Card className="overflow-visible">
             <CardHeader>
-              <CardTitle>
-                Draft {latest && <span className="font-normal text-muted-foreground">v{latest.version} · {latest.author === 'ai' ? 'AI' : 'edited by a human'}</span>}
-              </CardTitle>
+              <CardTitle role="heading" aria-level={2}>{latest?.author === 'human' ? 'Edited reply' : 'Drafted reply'}</CardTitle>
+              {latest && <p className="text-muted-foreground">Version {latest.version}, written by {latest.author === 'ai' ? 'the AI' : 'a teammate'}</p>}
             </CardHeader>
-            <CardContent className="space-y-4">
-              {latest ? <p className="whitespace-pre-wrap rounded-lg border p-3 text-sm">{latest.body}</p> : <p className="text-sm text-muted-foreground">No draft (AI unavailable, spam, or still processing). You can reply manually.</p>}
-              {review?.({ ticketId: t.id, draftId: latest?.id ?? null, draftBody: latest?.body ?? '', status: t.status })}
+            <CardContent className="space-y-5">
+              {latest ? (
+                <p lang={/[ঀ-৿]/.test(latest.body) ? 'bn' : undefined} className="max-w-[70ch] text-base leading-relaxed break-words whitespace-pre-wrap">{latest.body}</p>
+              ) : (
+                <p className="text-muted-foreground">
+                  {t.intent === 'spam' ? 'No reply was drafted because this looks like spam.' : 'There is no draft yet. The AI may be unavailable or still working. You can answer from Gmail.'}
+                </p>
+              )}
+              {problems.length > 0 && (
+                <div className="rounded-lg bg-held-soft p-3 text-held">
+                  <p className="font-semibold">Check before you approve</p>
+                  <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                    {problems.map((p, i) => <li key={i} className="break-words">{p}</li>)}
+                  </ul>
+                </div>
+              )}
+              {review?.({ ticketId: t.id, draftId: latest?.id ?? null, draftBody: latest?.body ?? '', status: t.status, question: messages?.findLast((m) => m.direction === 'inbound')?.body_text ?? '' })}
             </CardContent>
           </Card>
 
           {citations.length > 0 && (
-            <Card>
-              <CardHeader><CardTitle>Citations</CardTitle></CardHeader>
-              <CardContent className="space-y-2">
+            <section className="space-y-2">
+              <h2 className="text-lg font-semibold">Sources used</h2>
+              <div className="divide-y rounded-lg border bg-card">
                 {citations.map((c) => (
-                  <details key={c.chunkId} className="rounded-lg border p-2 text-sm">
-                    <summary className="cursor-pointer">
-                      {c.title ?? 'Untitled'} {c.similarity !== null && <span className="text-muted-foreground">· similarity {c.similarity.toFixed(2)}</span>}
+                  <details key={c.chunkId} className="px-4 py-3 text-sm">
+                    <summary className="font-medium">
+                      {c.title ?? 'Untitled'} {c.similarity !== null && <span className="font-normal text-muted-foreground">({Math.round(c.similarity * 100)}% match)</span>}
                     </summary>
-                    <p className="mt-2 whitespace-pre-wrap text-muted-foreground">{chunks?.find((x) => x.id === c.chunkId)?.content ?? 'Chunk no longer exists (document re-embedded).'}</p>
+                    <p className="mt-2 max-w-[70ch] leading-relaxed whitespace-pre-wrap text-muted-foreground">{chunks?.find((x) => x.id === c.chunkId)?.content ?? 'This source was updated after the reply was drafted.'}</p>
                   </details>
                 ))}
-              </CardContent>
-            </Card>
+              </div>
+            </section>
           )}
         </div>
 
-        <div className="space-y-4">
+        <aside className="min-w-0 space-y-6">
           <Card>
-            <CardHeader>
-              <CardTitle>Gate</CardTitle>
-            </CardHeader>
+            <CardHeader><CardTitle role="heading" aria-level={2}>The gate</CardTitle></CardHeader>
             <CardContent>
-              {gate ? (
-                <>
-                  <p className="mb-2 text-sm">
-                    Would auto-send: <strong>{gate.wouldAutosend ? 'yes' : 'no'}</strong>
-                    {gate.wouldAutosend && !gate.autosend && <span className="text-muted-foreground"> (shadow mode: auto-send is off)</span>}
-                  </p>
-                  <ul className="space-y-1 text-sm" aria-label="Gate checks">
-                    {gate.checks.map((c) => (
-                      <li key={c.id} className="flex gap-2">
-                        <span aria-hidden className={c.passed ? 'text-green-600' : 'text-destructive'}>{c.passed ? '✓' : '✗'}</span>
-                        <span>
-                          <span className="sr-only">{c.passed ? 'Passed: ' : 'Failed: '}</span>
-                          {GATE_LABELS[c.id] ?? humanize(c.id)}
-                          {c.detail && <span className="block text-xs text-muted-foreground">{c.detail}</span>}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              ) : (
-                <p className="text-sm text-muted-foreground">Not evaluated.</p>
-              )}
+              {gate ? <GateChecklist gate={gate} /> : <p className="text-muted-foreground">{t.intent === 'spam' ? 'Skipped. Spam never gets a reply.' : 'Not checked yet.'}</p>}
             </CardContent>
           </Card>
 
           {cls && (
-            <Card>
-              <CardHeader><CardTitle>Classification</CardTitle></CardHeader>
-              <CardContent>
-                <dl className="grid grid-cols-2 gap-x-2 gap-y-1 text-sm">
-                  <dt className="text-muted-foreground">Intent</dt><dd>{humanize(cls.intent)}</dd>
-                  <dt className="text-muted-foreground">Urgency</dt><dd>{cls.urgency}</dd>
-                  <dt className="text-muted-foreground">Sentiment</dt><dd>{cls.sentiment}</dd>
-                  <dt className="text-muted-foreground">Language</dt><dd>{cls.language}</dd>
-                  {cls.orderRef && (<><dt className="text-muted-foreground">Order ref</dt><dd>{cls.orderRef}</dd></>)}
-                </dl>
-                <p className="mt-2 text-xs text-muted-foreground">{cls.reasoning}</p>
-                {cls.lead && <pre className="mt-2 overflow-x-auto rounded bg-muted p-2 text-xs">{JSON.stringify(cls.lead, null, 2)}</pre>}
-              </CardContent>
-            </Card>
+            <section className="space-y-3 text-sm">
+              <h2 className="text-lg font-semibold">How the AI read it</h2>
+              <p className="text-muted-foreground">{cls.reasoning}</p>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
+                <Fact label="Mood">{humanize(cls.sentiment)}</Fact>
+                <Fact label="Urgency">{cls.urgency}</Fact>
+                <Fact label="Language">{languageLabel(cls.language)}</Fact>
+                {cls.orderRef && <Fact label="Order">{cls.orderRef}</Fact>}
+              </dl>
+              {cls.lead && <LeadFacts lead={cls.lead} />}
+            </section>
           )}
 
-          {(validator || grounded) && (
-            <Card>
-              <CardHeader><CardTitle>Checks on the AI draft</CardTitle></CardHeader>
-              <CardContent className="space-y-2 text-sm">
-                {validator && (
-                  <div>
-                    <p>Validator: <strong>{validator.passed ? 'passed' : 'failed'}</strong></p>
-                    <ul className="list-disc pl-5 text-muted-foreground">
-                      {validator.violations.map((v, i) => <li key={i}><code>{v.code}</code> {v.detail}</li>)}
-                    </ul>
-                  </div>
-                )}
-                {grounded && (
-                  <div>
-                    <p>Groundedness: <strong>{humanize(grounded.verdict)}</strong></p>
-                    <ul className="list-disc pl-5 text-muted-foreground">
-                      {grounded.unsupportedClaims.map((c, i) => <li key={i}>{c}</li>)}
-                    </ul>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          )}
-
-          <Card>
-            <CardHeader><CardTitle>Timeline</CardTitle></CardHeader>
-            <CardContent>
-              <ol className="space-y-2 text-sm">
-                {events?.map((e) => (
-                  <li key={e.id} className="border-l-2 pl-2">
-                    <p><strong>{humanize(e.type)}</strong> <span className="text-muted-foreground">by {e.actor}</span></p>
-                    <p className="text-xs text-muted-foreground">{formatDhaka(e.created_at)}</p>
-                  </li>
-                ))}
-              </ol>
-            </CardContent>
-          </Card>
-        </div>
+          <section className="space-y-3 text-sm">
+            <h2 className="text-lg font-semibold">Timeline</h2>
+            <ol className="relative space-y-3 border-l border-input pl-4">
+              {events?.map((e) => (
+                <li key={e.id} className="relative before:absolute before:top-1.5 before:-left-[1.3rem] before:size-2 before:rounded-full before:bg-muted-foreground">
+                  <p><span className="font-medium">{eventLabel(e.type)}</span> <span className="text-muted-foreground" title={e.actor}>by {actorLabel(e.actor)}</span></p>
+                  <time dateTime={e.created_at} className="text-muted-foreground">{formatDhaka(e.created_at)}</time>
+                </li>
+              ))}
+            </ol>
+          </section>
+        </aside>
       </div>
     </div>
   );
+}
+
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (<><dt className="text-muted-foreground">{label}</dt><dd className="first-letter:uppercase">{children}</dd></>);
 }

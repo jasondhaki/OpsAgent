@@ -96,6 +96,8 @@ Gmail thread, and a crash between send and acknowledge still produced exactly on
 - [ ] Phase 5: harden & launch in shadow mode. Code done: demo, insights, leads, retention, rate limits, [threat model](docs/threat-model.md). Deploy pending.
 - [ ] Phase 6: earned autonomy per intent
 
+The interface was redesigned after Phase 5 ([ADR 0008](docs/adr/0008-interface-redesign.md)): each gate check is a stitch, and a loose stitch is what's holding a reply back.
+
 Design decisions: [`docs/adr/`](docs/adr). Threat model: [`docs/threat-model.md`](docs/threat-model.md).
 
 ## Local development
@@ -114,6 +116,7 @@ pnpm dev
 |---|---|
 | `pnpm typecheck && pnpm lint && pnpm test` | CI checks. DB tests need local Supabase. No real LLM calls. |
 | `pnpm e2e` | Playwright smoke tests (desktop + phone). `E2E_REAL_LLM=1` adds real-model runs. |
+| `E2E_PORT=3100 pnpm e2e` | The same, when another project is using port 3000. |
 | `pnpm eval` | Golden-set evaluation with real models → `evals/reports/<date>.md` |
 | `pnpm kb load <org> <dir>` / `kb check` / `kb query` | Knowledge-base tooling (`--fake` runs offline) |
 | `SCREENSHOTS=1 pnpm e2e screenshots --project=desktop` | Regenerate the README screenshots from `/demo` |
