@@ -1,0 +1,11 @@
+# Without this, CLI/API deploys publish the source tree as static files instead of building.
+[build]
+  # Turbopack's cache stores env values, which (rightly) trips secrets scanning. Drop it; keep the scanner on.
+  command = "pnpm build && rm -rf .next/cache"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "24"
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"

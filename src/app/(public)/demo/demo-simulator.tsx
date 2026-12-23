@@ -78,13 +78,13 @@ export function DemoSimulator({ siteKey, recordings }: { siteKey: string | null;
           <Label htmlFor="demo-body">Customer message</Label>
           <Textarea id="demo-body" value={body} onChange={(e) => setBody(e.target.value)} className="min-h-36 md:text-base" maxLength={2000} required />
         </div>
-        {siteKey ? (scriptReady && <div ref={mount} className="min-h-16" />) : <p className="text-destructive">Live runs are off because bot protection isn&apos;t set up. The recorded samples still work.</p>}
+        {siteKey ? (scriptReady && <div ref={mount} className="min-h-16" />) : <p className="text-muted-foreground">Live runs are off right now. Pick a sample above to see a recorded run.</p>}
         <Button type="submit" size="lg" className="w-full sm:w-auto" disabled={pending || !token || !body.trim()}>{pending ? 'Running…' : 'Run it live'}</Button>
         <p className="text-sm text-muted-foreground">
           Please don&apos;t type personal information: messages go to a free-tier AI model. You get 10 live runs a day.
         </p>
       </form>
-      <section aria-live="polite" aria-label="Pipeline trace" className="min-w-0 rounded-lg border bg-card p-5">
+      <section aria-live="polite" aria-label="Pipeline trace" className="min-w-0 rounded-2xl border bg-card p-5 sm:p-7">
         {pending ? <RunPending /> : res ? <Outcome res={res} /> : recorded ? (
           // key: replay the stitching when another sample is picked
           <TraceView key={sample} result={recorded.result} note="An earlier run of this sample. Run it live to see it happen now." ticketHref={recorded.ticketId && `/demo/tickets/${recorded.ticketId}`} />

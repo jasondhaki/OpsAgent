@@ -160,22 +160,179 @@
     transform: rotate(-52deg);
   }
   .seam-draw .stitch {
-    animation: stitch 260ms ease-out both;
+    animation: sew 260ms ease-out both;
     animation-delay: calc(var(--i) * 55ms);
+  }
+  .seam-draw .stitch[data-loose] {
+    animation: spring-loose 900ms ease-out both;
+    animation-delay: calc(var(--i) * 55ms);
+  }
+  /* Pointing at a row tugs the stitches that are holding it. */
+  a:hover .stitch[data-loose] {
+    animation: tug 480ms ease-out;
+  }
+  /* Work in progress, length unknown: a ripple along the thread. */
+  .seam-wait .stitch {
+    @apply bg-primary;
+    animation: ripple 1.4s ease-in-out infinite;
+    animation-delay: calc(var(--i) * 90ms);
+  }
+  .seam-in-view {
+    transform-origin: left;
+  }
+
+  /* Seam colours that hold up on the dark dye in both themes. */
+  .on-dye {
+    --pass: #74d3a3;
+    --held: #f7c868;
+    --held-mark: #f0ac3a;
+  }
+
+  /* The gate at work (/demo). One needle pass, then the verdict: under 4 seconds in total. */
+  .stage {
+    --step: 200ms;
+    --wait: 500ms;
+    --done: calc(var(--wait) + var(--n) * var(--step));
+  }
+  .stage .stitch {
+    @apply h-1.5 max-w-14;
+    animation: sew 240ms ease-out both;
+    animation-delay: calc(var(--wait) + var(--i) * var(--step));
+  }
+  .stage .stitch[data-loose] {
+    animation: spring-loose 1000ms ease-out both;
+    animation-delay: calc(var(--wait) + var(--i) * var(--step));
+  }
+  .stage-label {
+    animation: label-on 300ms ease-out both;
+    animation-delay: calc(var(--wait) + (var(--i) + 1) * var(--step));
+  }
+  .stage-verdict {
+    animation: verdict 520ms cubic-bezier(0.2, 1.3, 0.4, 1) both;
+    animation-delay: calc(var(--done) + 150ms);
+  }
+  .needle {
+    @apply pointer-events-none absolute top-0 left-0 flex h-14 w-full items-center text-white;
+    opacity: 0;
+    animation: needle-run calc(var(--n) * var(--step)) linear var(--wait);
+  }
+  .needle > svg {
+    margin-left: -3.5rem;
+    animation: needle-dip var(--step) ease-in-out var(--wait) var(--n);
+  }
+
+  /* A run read top to bottom: the thread is pulled down and ties a knot at each step. */
+  .thread::before {
+    content: '';
+    @apply absolute inset-y-0 left-0 w-px bg-input;
+    transform-origin: top;
+    animation: pull-down calc(var(--n) * 130ms) ease-out both;
+  }
+  .thread > li {
+    animation: label-on 260ms ease-out both;
+    animation-delay: calc(var(--i) * 130ms);
+  }
+  .thread > li::before {
+    animation: knot 420ms cubic-bezier(0.2, 1.6, 0.4, 1) both;
+    animation-delay: calc(var(--i) * 130ms);
+  }
+
+  .grow-x {
+    transform-origin: left;
+    animation: sew 600ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation-delay: calc(var(--i, 0) * 60ms);
+  }
+  .grow-y {
+    transform-origin: bottom;
+    animation: grow-y 600ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation-delay: calc(var(--i, 0) * 15ms);
   }
 }
 
-@keyframes stitch {
-  from {
-    opacity: 0;
-    transform: scaleX(0);
+@supports (animation-timeline: view()) {
+  .seam-in-view {
+    animation: sew linear both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 25%;
   }
+}
+
+/* Disclosures open to their real height instead of snapping. */
+@supports (interpolate-size: allow-keywords) {
+  :root {
+    interpolate-size: allow-keywords;
+  }
+  details::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition: block-size 240ms ease-out, content-visibility 240ms allow-discrete;
+  }
+  details[open]::details-content {
+    block-size: auto;
+  }
+}
+
+/* A ticket's subject travels between the list and the ticket. */
+::view-transition-group(.subject) {
+  animation-duration: 340ms;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+::view-transition-old(.subject), ::view-transition-new(.subject) {
+  width: auto;
+  height: 100%;
+}
+
+@keyframes sew {
+  from { transform: scaleX(0); }
+}
+@keyframes grow-y {
+  from { transform: scaleY(0); }
+}
+@keyframes spring-loose {
+  0% { transform: scaleX(0); }
+  25% { transform: rotate(0deg); }
+  45% { transform: rotate(-84deg); }
+  62% { transform: rotate(-34deg); }
+  78% { transform: rotate(-62deg); }
+  90% { transform: rotate(-48deg); }
+}
+@keyframes tug {
+  30% { transform: rotate(-72deg); }
+  65% { transform: rotate(-42deg); }
+}
+@keyframes ripple {
+  0%, 60%, 100% { opacity: 0.25; transform: none; }
+  30% { opacity: 1; transform: translateY(-0.35rem); }
+}
+@keyframes label-on {
+  from { opacity: 0; }
+}
+@keyframes verdict {
+  from { opacity: 0; transform: scale(0.92); transform-origin: left bottom; }
+  to { transform-origin: left bottom; }
+}
+@keyframes needle-run {
+  0% { opacity: 1; transform: translateX(0); }
+  92% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(100%); }
+}
+@keyframes needle-dip {
+  0%, 100% { transform: translateY(-0.4rem) rotate(8deg); }
+  50% { transform: translateY(0.4rem) rotate(-8deg); }
+}
+@keyframes pull-down {
+  from { transform: scaleY(0); }
+}
+@keyframes knot {
+  from { transform: scale(0); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after {
     animation-duration: 1ms !important;
     animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    animation-timeline: auto !important;
     transition-duration: 1ms !important;
   }
 }

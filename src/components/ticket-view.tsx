@@ -1,7 +1,7 @@
 import { ArrowLeftIcon } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { ViewTransition, type ReactNode } from 'react';
 import { z } from 'zod';
 import { GateChecklist } from '@/components/gate-checklist';
 import { LeadFacts } from '@/components/lead-facts';
@@ -9,7 +9,7 @@ import { StatusBadge } from '@/components/status-badge';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Classification, GateDecision, GroundednessReport, ValidatorReport } from '@/lib/contracts';
-import { formatDhaka, humanize } from '@/lib/format';
+import { formatDhaka, humanize, isBangla } from '@/lib/format';
 import { actorLabel, eventLabel, holdReason, intentLabel, languageLabel, riskLabel, violationLabel } from '@/lib/labels';
 import type { Db } from '@/server/db/admin';
 
@@ -57,7 +57,9 @@ export async function TicketView({ sb, orgId, id, back, review }: { sb: Db; orgI
         <Link href={back.href} className="-ml-1 inline-flex min-h-11 items-center gap-1.5 rounded-md px-1 text-muted-foreground hover:text-foreground md:min-h-0">
           <ArrowLeftIcon aria-hidden className="size-4" /> {back.label}
         </Link>
-        <h1 className="text-3xl leading-tight font-semibold break-words">{t.subject || '(no subject)'}</h1>
+        <ViewTransition name={`subject-${t.id}`} share="subject" default="none">
+          <h1 className="w-fit max-w-full text-3xl leading-tight font-semibold break-words">{t.subject || '(no subject)'}</h1>
+        </ViewTransition>
         <div className="flex flex-wrap items-center gap-1.5">
           <StatusBadge status={t.status} />
           {t.intent && <Badge variant="secondary">{intentLabel(t.intent)}</Badge>}
@@ -91,7 +93,7 @@ export async function TicketView({ sb, orgId, id, back, review }: { sb: Db; orgI
             </CardHeader>
             <CardContent className="space-y-5">
               {latest ? (
-                <p lang={/[ঀ-৿]/.test(latest.body) ? 'bn' : undefined} className="max-w-[70ch] text-base leading-relaxed break-words whitespace-pre-wrap">{latest.body}</p>
+                <p lang={isBangla(latest.body) ? 'bn' : undefined} className="max-w-[70ch] text-base leading-relaxed break-words whitespace-pre-wrap">{latest.body}</p>
               ) : (
                 <p className="text-muted-foreground">
                   {t.intent === 'spam' ? 'No reply was drafted because this looks like spam.' : 'There is no draft yet. The AI may be unavailable or still working. You can answer from Gmail.'}

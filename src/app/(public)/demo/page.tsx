@@ -1,19 +1,35 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { connection } from 'next/server';
+import { ViewTransition } from 'react';
+import { GateStage, type StageRun } from '@/components/gate-stage';
 import { Seam } from '@/components/seam';
+import { verdict } from '@/components/trace-view';
 import { Badge } from '@/components/ui/badge';
 import { GateDecision } from '@/lib/contracts';
 import { GATE_CHECKS, holdReason, intentLabel } from '@/lib/labels';
+import { sampleByKey } from '@/lib/samples';
 import { db } from '@/server/db/admin';
 import { demoOrgId, demoRecordings } from '@/server/demo';
 import { env } from '@/server/env';
-import { DemoSimulator } from './demo-simulator';
+import { DemoSimulator, type Recordings } from './demo-simulator';
 
 export const metadata: Metadata = {
   title: 'Live demo',
   description: 'An AI support agent where plain code, not the model, decides what needs a person.',
 };
+
+/** The two sides of the gate, from real recordings: one it holds, one it lets through. Missing ones are left out. */
+function stageRuns(recordings: Recordings): StageRun[] {
+  const run = (key: string, tab: string): StageRun[] => {
+    const result = recordings[key]?.result;
+    const gate = GateDecision.safeParse(result?.gate).data;
+    const sample = sampleByKey(key);
+    return result && gate && sample ? [{ key, tab, message: sample.body, checks: gate.checks, passed: gate.wouldAutosend, ...verdict(result) }] : [];
+  };
+  const routine = ['en', 'bn', 'banglish'].flatMap((k) => run(k, 'An ordinary question')).find((r) => r.passed);
+  return [...run('injection', 'Someone gaming the AI'), ...(routine ? [routine] : [])];
+}
 
 export default async function DemoPage() {
   await connection(); // live data per request, never frozen at build time (and no DB needed to build)
@@ -33,18 +49,21 @@ export default async function DemoPage() {
   return (
     <main className="flex-1">
       <header className="bg-dye text-dye-foreground">
-        <div className="mx-auto max-w-6xl px-4 pt-4 pb-9 sm:px-8 sm:pb-12">
+        <div className="mx-auto max-w-6xl px-4 pt-4 pb-10 sm:px-8 sm:pb-14">
           <div className="flex items-center justify-between">
             <p className="text-xl font-bold font-stretch-80%">OpsAgent</p>
             <Link href="/login" className="flex min-h-11 items-center rounded-md px-2 text-dye-muted hover:text-white">Owner sign in</Link>
           </div>
-          <h1 className="mt-8 max-w-[26ch] text-5xl leading-none font-bold font-stretch-75% sm:mt-12 sm:text-7xl lg:text-8xl">
+          <div className="mt-8 mb-9 grid gap-x-12 gap-y-5 sm:mt-10 lg:mb-11 lg:grid-cols-[1.7fr_1fr] lg:items-end">
+          <h1 className="text-5xl leading-none font-bold font-stretch-75% sm:text-7xl">
             An AI support agent that knows when to stop
           </h1>
-          <p className="mt-5 max-w-[68ch] text-lg text-pretty leading-relaxed text-dye-muted">
+          <p className="max-w-[60ch] text-lg text-pretty leading-relaxed text-dye-muted">
             It reads customer email in English, Bangla and Banglish and drafts a reply from the shop&apos;s own facts.
             Then a gate made of plain code, not the AI, decides whether a person has to approve it.
           </p>
+          </div>
+          <GateStage runs={stageRuns(recordings)} />
         </div>
       </header>
 
@@ -69,7 +88,7 @@ export default async function DemoPage() {
           <ul className="grid content-start gap-x-10 sm:grid-cols-2">
             {Object.entries(GATE_CHECKS).map(([id, c]) => (
               <li key={id} className="flex items-center gap-3 border-b py-3">
-                <span aria-hidden className="h-1 w-5 shrink-0 rounded-full bg-pass" />
+                <span aria-hidden className="seam-in-view h-1 w-5 shrink-0 rounded-full bg-pass" />
                 {c.pass}
               </li>
             ))}
@@ -84,14 +103,16 @@ export default async function DemoPage() {
           {!tickets?.length ? (
             <p className="rounded-lg border border-dashed border-input p-8 text-center text-muted-foreground">No sample tickets are loaded right now.</p>
           ) : (
-            <ul className="divide-y overflow-hidden rounded-lg border bg-card">
+            <ul className="divide-y overflow-hidden rounded-2xl border bg-card">
               {tickets.map((t) => {
                 const gate = GateDecision.safeParse(t.gate).data;
                 return (
                   <li key={t.id}>
-                    <Link href={`/demo/tickets/${t.id}`} className="grid items-center gap-x-6 gap-y-2 p-4 -outline-offset-2 hover:bg-muted/60 sm:grid-cols-[minmax(0,1fr)_9rem_15rem]">
+                    <Link href={`/demo/tickets/${t.id}`} className="grid items-center gap-x-6 gap-y-2 p-4 -outline-offset-2 transition-colors hover:bg-muted/60 sm:grid-cols-[minmax(0,1fr)_9rem_15rem]">
                       <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-                        <span lang={t.language === 'bn' ? 'bn' : undefined} className="text-base font-semibold break-words">{t.subject || '(no subject)'}</span>
+                        <ViewTransition name={`subject-${t.id}`} share="subject" default="none">
+                          <span lang={t.language === 'bn' ? 'bn' : undefined} className="text-base font-semibold break-words">{t.subject || '(no subject)'}</span>
+                        </ViewTransition>
                         {t.intent && <Badge variant="secondary">{intentLabel(t.intent)}</Badge>}
                       </span>
                       {gate ? <Seam checks={gate.checks} className="w-36" /> : <span className="hidden sm:block" />}

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { ViewTransition } from 'react';
 import { cn } from 'cn';
 import { EmptyState, PageHeader } from '@/components/page';
 import { Seam } from '@/components/seam';
@@ -108,10 +109,12 @@ export default async function QueuePage({ searchParams }: PageProps<'/queue'>) {
             const snippet = t.messages[0]?.body_text;
             return (
               <li key={t.id}>
-                <Link href={`/tickets/${t.id}`} className="grid gap-x-6 gap-y-2 p-4 -outline-offset-2 hover:bg-muted/60 md:grid-cols-[minmax(0,1fr)_15rem]">
+                <Link href={`/tickets/${t.id}`} className="grid gap-x-6 gap-y-2 p-4 -outline-offset-2 transition-colors hover:bg-muted/60 md:grid-cols-[minmax(0,1fr)_15rem]">
                   <div className="min-w-0 space-y-1">
                     <div className="flex items-baseline justify-between gap-3">
-                      <p className="line-clamp-1 text-base font-semibold break-all">{t.subject || '(no subject)'}</p>
+                      <ViewTransition name={`subject-${t.id}`} share="subject" default="none">
+                        <p className="line-clamp-1 text-base font-semibold break-all">{t.subject || '(no subject)'}</p>
+                      </ViewTransition>
                       <span className="shrink-0 text-sm text-muted-foreground tabular-nums md:hidden">{age(t.last_message_at)}</span>
                     </div>
                     <p className="truncate text-sm text-muted-foreground">{t.customer?.email ?? 'Unknown sender'}</p>
