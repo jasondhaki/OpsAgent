@@ -46,7 +46,7 @@ export default async function InsightsPage() {
           <Stat label="Typical time to reply" value={mins(r.medianMinutesToSend)} hint={`Median, including review. Drafting: ${mins(r.medianMinutesToDraft)}`} />
         </dl>
         <p className="mt-3 text-sm text-muted-foreground">
-          Backup AI model used for {r.fallbackRate === null ? 'no calls yet' : `${pct(r.fallbackRate)} of calls`}. {r.errors ? <span className="font-medium text-destructive">{r.errors} {r.errors === 1 ? 'error' : 'errors'}</span> : 'No errors'} (failed messages and AI calls).
+          {r.fallbackRate !== null && `Backup AI model used for ${pct(r.fallbackRate)} of calls. `}{r.errors ? <span className="font-medium text-destructive">{r.errors} {r.errors === 1 ? 'error' : 'errors'}</span> : 'No errors'} (failed messages and AI calls).
         </p>
       </section>
 

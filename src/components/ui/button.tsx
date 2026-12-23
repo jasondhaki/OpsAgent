@@ -40,7 +40,7 @@ const variants = cva(
 )
 
 // Merged here so links styled as buttons resolve conflicting classes the same way <Button> does.
-const buttonVariants = (o?: VariantProps<typeof variants> & { className?: string }) => cn(variants(o))
+const buttonVariants = (o?: VariantProps<typeof variants>) => cn(variants(o))
 
 function Button({
   className,
@@ -51,7 +51,7 @@ function Button({
   return (
     <ButtonPrimitive
       data-slot="button"
-      className={buttonVariants({ variant, size, className })}
+      className={cn(variants({ variant, size, className }))}
       {...props}
     />
   )

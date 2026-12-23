@@ -21,7 +21,7 @@ export default async function DashboardLayout({ children }: LayoutProps<'/'>) {
   }
   return (
     <div className="flex flex-1 flex-col [--tabbar:calc(4rem+env(safe-area-inset-bottom))] lg:grid lg:grid-cols-[15rem_1fr] lg:[--tabbar:0px]">
-      <a href="#content" className="sr-only z-30 rounded-lg bg-card p-3 focus:not-sr-only focus:fixed focus:top-2 focus:left-2">Skip to content</a>
+      <a href="#main" className="sr-only z-30 rounded-lg bg-card p-3 focus:not-sr-only focus:fixed focus:top-2 focus:left-2">Skip to content</a>
       <div className="flex items-center gap-4 bg-dye px-4 py-2.5 text-dye-foreground lg:sticky lg:top-0 lg:h-dvh lg:flex-col lg:items-stretch lg:gap-8 lg:px-3 lg:py-6">
         <Link href="/queue" className="min-w-0 lg:px-3">
           <span className="block text-xl leading-tight font-bold font-stretch-80%">OpsAgent</span>
@@ -35,7 +35,7 @@ export default async function DashboardLayout({ children }: LayoutProps<'/'>) {
           </Button>
         </form>
       </div>
-      <main id="content" className="mx-auto w-full max-w-6xl min-w-0 flex-1 px-4 pt-6 pb-[calc(var(--tabbar)+2rem)] lg:px-8 lg:pt-10">{children}</main>
+      <main id="main" className="mx-auto w-full max-w-6xl min-w-0 flex-1 px-4 pt-6 pb-[calc(var(--tabbar)+2rem)] lg:px-8 lg:pt-10">{children}</main>
     </div>
   );
 }
