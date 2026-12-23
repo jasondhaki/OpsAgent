@@ -17,8 +17,11 @@ export const metadata: Metadata = { title: 'Queue' };
 
 const E = Constants.public.Enums;
 type Status = (typeof E.ticket_status)[number];
-const TABS: { value: Status | 'all'; label: string }[] = [
+type Tab = Status | 'open' | 'all';
+const IN_PROGRESS: Status[] = ['received', 'processing']; // the 'open' tab: where a stuck ticket shows up
+const TABS: { value: Tab; label: string }[] = [
   { value: 'needs_review', label: 'Needs review' },
+  { value: 'open', label: 'In progress' },
   { value: 'error', label: 'Failed' },
   { value: 'approved', label: 'Approved' },
   { value: 'sent', label: 'Sent' },
@@ -33,7 +36,7 @@ const pick = <T extends string>(v: string | string[] | undefined, allowed: reado
 export default async function QueuePage({ searchParams }: PageProps<'/queue'>) {
   const m = await requirePageMember();
   const sp = await searchParams;
-  const status: Status | 'all' = sp.status === 'all' ? 'all' : (pick(sp.status, E.ticket_status) ?? 'needs_review');
+  const status: Tab = sp.status === 'all' || sp.status === 'open' ? sp.status : (pick(sp.status, E.ticket_status) ?? 'needs_review');
   const intent = pick(sp.intent, E.ticket_intent);
   const urgency = pick(sp.urgency, E.urgency_level);
   // Characters with meaning in a PostgREST filter are dropped, so a search can't change the query.
@@ -49,17 +52,18 @@ export default async function QueuePage({ searchParams }: PageProps<'/queue'>) {
     .limit(1, { referencedTable: 'messages' })
     .order('last_message_at', { ascending: false })
     .limit(100);
-  if (status !== 'all') q = q.eq('status', status);
+  if (status === 'open') q = q.in('status', IN_PROGRESS);
+  else if (status !== 'all') q = q.eq('status', status);
   if (intent) q = q.eq('intent', intent);
   if (urgency) q = q.eq('urgency', urgency);
   if (search) {
     const { data: people } = await sb.from('customers').select('id').eq('org_id', m.orgId).ilike('email', `%${search}%`).limit(100);
     q = q.or([`subject.ilike."%${search}%"`, ...(people?.length ? [`customer_id.in.(${people.map((p) => p.id).join(',')})`] : [])].join(','));
   }
-  const count = (s: Status) => sb.from('tickets').select('id', { count: 'exact', head: true }).eq('org_id', m.orgId).eq('status', s);
-  const [{ data: tickets, error }, waiting, failed] = await Promise.all([q, count('needs_review'), count('error')]);
+  const count = (s: Status[]) => sb.from('tickets').select('id', { count: 'exact', head: true }).eq('org_id', m.orgId).in('status', s);
+  const [{ data: tickets, error }, waiting, open, failed] = await Promise.all([q, count(['needs_review']), count(IN_PROGRESS), count(['error'])]);
   if (error) throw error;
-  const counts: Partial<Record<Status | 'all', number | null>> = { needs_review: waiting.count, error: failed.count };
+  const counts: Partial<Record<Tab, number | null>> = { needs_review: waiting.count, open: open.count, error: failed.count };
   const filtered = !!(intent || urgency || search);
   const tabHref = (s: string) => `/queue?${new URLSearchParams({ status: s, ...(intent && { intent }), ...(urgency && { urgency }), ...(search && { q: search }) })}`;
 

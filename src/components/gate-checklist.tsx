@@ -13,12 +13,13 @@ export function GateChecklist({ gate, seam = true }: { gate: Pick<GateDecision, 
     <div className="space-y-4">
       <div className="space-y-2">
         <p className="text-base font-semibold">
-          {gate.autosend ? 'Sent without review' : gate.wouldAutosend ? 'Safe to send without review' : 'Held for a person'}
+          {/* The gate's decision only. Whether anything was sent is in the timeline. */}
+          {gate.wouldAutosend ? 'Passed every check' : 'Held for a person'}
         </p>
         {seam && <Seam checks={gate.checks} className="h-6 w-full gap-1.5" />}
         <p className="text-muted-foreground">
           {passed.length} of {gate.checks.length} checks passed.{' '}
-          {gate.wouldAutosend ? !gate.autosend && 'Auto-send is off, so a person still approves it.' : 'All of them must pass before a reply can go out on its own.'}
+          {gate.wouldAutosend ? !gate.autosend && "Auto-send isn't on for this kind of message, so a person still approves it." : 'All of them must pass before a reply can go out on its own.'}
         </p>
       </div>
       <ul aria-label="Gate checks" className="space-y-2.5">

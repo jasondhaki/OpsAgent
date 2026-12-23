@@ -95,7 +95,7 @@ export default async function DemoPage() {
                         {t.intent && <Badge variant="secondary">{intentLabel(t.intent)}</Badge>}
                       </span>
                       {gate ? <Seam checks={gate.checks} className="w-36" /> : <span className="hidden sm:block" />}
-                      <span className="text-sm text-muted-foreground">{gate ? (holdReason(gate.checks) ?? 'Safe to send without review') : 'Closed, no reply'}</span>
+                      <span className="text-sm text-muted-foreground">{gate ? (holdReason(gate.checks) ?? 'Passed every check') : 'Closed, no reply'}</span>
                     </Link>
                   </li>
                 );

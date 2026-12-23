@@ -26,7 +26,7 @@ function verdict(r: TraceResult): { title: string; detail: string } {
   if (r.outcome === 'deferred') return { title: 'Not finished', detail: 'It ran out of time. Run it again.' };
   if (!gate) return { title: humanize(r.outcome), detail: '' };
   return gate.wouldAutosend
-    ? { title: 'Safe to send without review', detail: 'Every check passed. Auto-send is off, so a person would still approve it.' }
+    ? { title: 'Passed every check', detail: 'A reply like this could go out without review, if the owner turns that on for this kind of message.' }
     : { title: 'Held for a person', detail: holdReason(gate.checks) ?? '' };
 }
 

@@ -25,6 +25,29 @@ test('a signed-in non-member sees no org data', async ({ page, context }) => {
   await expect(page.getByText('The strap came torn')).toHaveCount(0);
 });
 
+test('queue: search by customer email and filter by kind', async ({ page, context }) => {
+  const subject = `Find me ${Date.now()}`;
+  await seedReviewTicket(ORG, subject); // from rina.demo@example.com, complaint_return
+  await signIn(context, OWNER);
+  await page.goto('/queue');
+  const row = page.getByRole('link', { name: new RegExp(subject) });
+
+  await page.getByRole('searchbox').fill('rina.demo');
+  await page.getByRole('searchbox').press('Enter');
+  await expect(page).toHaveURL(/q=rina\.demo/);
+  await expect(row).toBeVisible();
+
+  await page.getByRole('combobox', { name: 'Kind of message' }).selectOption('complaint_return'); // applies on change
+  await expect(page).toHaveURL(/intent=complaint_return/);
+  await expect(row).toBeVisible();
+  await page.getByRole('combobox', { name: 'Kind of message' }).selectOption('spam');
+  await expect(page.getByText('Nothing matches')).toBeVisible();
+
+  // Filter syntax in the search box is text, not query.
+  await page.goto(`/queue?q=${encodeURIComponent('x),status.eq.sent,(')}`);
+  await expect(page.getByText('Nothing matches')).toBeVisible();
+});
+
 test('owner edits and approves a draft → human draft version + queued outbox row', async ({ page, context }) => {
   const subject = `Strap torn ${Date.now()}`;
   const { ticketId } = await seedReviewTicket(ORG, subject);

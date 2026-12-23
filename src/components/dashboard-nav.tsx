@@ -28,7 +28,6 @@ export function DashboardNav({ canReview }: { canReview: boolean }) {
           <Link
             key={href}
             href={href}
-            aria-label={label}
             aria-current={active ? 'page' : undefined}
             className={cn(
               'flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-xs text-muted-foreground',

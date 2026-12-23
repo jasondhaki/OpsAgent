@@ -44,7 +44,8 @@ export async function TicketView({ sb, orgId, id, back, review }: { sb: Db; orgI
 
   const lang = t.language === 'bn' ? 'bn' : undefined;
   const reason = t.status === 'needs_review' && gate ? holdReason(gate.checks) : null;
-  const problems = [
+  // About the AI draft, so only while that draft is the one up for approval.
+  const problems = t.status !== 'needs_review' || latest?.author !== 'ai' ? [] : [
     ...(validator?.violations.map((v) => `${violationLabel(v.code)}: ${v.detail}`) ?? []),
     ...(grounded?.unsupportedClaims.map((c) => `Not backed by a source: ${c}`) ?? []),
   ];
