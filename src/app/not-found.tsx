@@ -1,11 +1,15 @@
 import Link from 'next/link';
+import { PlainPage } from '@/components/page';
+import { buttonVariants } from '@/components/ui/button';
 
 export default function NotFound() {
   return (
-    <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-3 p-6">
-      <h1 className="text-xl font-semibold">Not found</h1>
-      <p className="text-sm text-muted-foreground">This page doesn&apos;t exist, or you don&apos;t have access to it.</p>
-      <Link href="/queue" className="text-sm underline">Go to the queue</Link>
-    </main>
+    <PlainPage title="Not found">
+      <p className="text-muted-foreground">This page doesn&apos;t exist, or your account can&apos;t open it.</p>
+      <div className="flex flex-wrap gap-2">
+        <Link href="/queue" className={buttonVariants()}>Go to the queue</Link>
+        <Link href="/demo" className={buttonVariants({ variant: 'outline' })}>See the demo</Link>
+      </div>
+    </PlainPage>
   );
 }

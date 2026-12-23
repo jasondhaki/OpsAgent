@@ -1,30 +1,28 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
-import { Toaster } from "@/components/ui/sonner";
-import "./globals.css";
+import type { Metadata, Viewport } from 'next';
+import { Anek_Bangla } from 'next/font/google';
+import { Toaster } from '@/components/ui/sonner';
+import './globals.css';
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+// One family for both scripts: Latin and Bengali are drawn to match, and customers mix them freely.
+const anek = Anek_Bangla({ variable: '--font-anek', subsets: ['latin', 'bengali'], axes: ['wdth'] });
 
 export const metadata: Metadata = {
-  title: "OpsAgent",
-  description: "AI support agent with a deterministic human-review gate",
+  title: { default: 'OpsAgent', template: '%s | OpsAgent' },
+  description: 'An AI support agent where plain code, not the model, decides what needs a person.',
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export const viewport: Viewport = {
+  viewportFit: 'cover',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#1e2f66' },
+    { media: '(prefers-color-scheme: dark)', color: '#18244d' },
+  ],
+};
+
+export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
-    <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col">
+    <html lang="en" className={`${anek.variable} h-full antialiased`}>
+      <body className="flex min-h-full flex-col">
         {children}
         <Toaster position="top-center" />
       </body>

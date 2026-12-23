@@ -1,25 +1,27 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { PlainPage } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { signInWithGoogle } from './actions';
+
+export const metadata: Metadata = { title: 'Sign in' };
 
 export default async function LoginPage({ searchParams }: PageProps<'/login'>) {
   const { error } = await searchParams;
   return (
-    <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6 p-6">
-      <div>
-        <h1 className="text-2xl font-semibold">OpsAgent</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Sign in to review replies before they go out.</p>
-      </div>
+    <PlainPage title="OpsAgent">
+      <p className="text-muted-foreground">Sign in to read customer messages and approve replies before they go out.</p>
       {error && (
-        <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
-          Sign-in failed. Try again.
+        <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-destructive">
+          Google sign-in didn&apos;t finish. Try again.
         </p>
       )}
       <form action={signInWithGoogle}>
-        <Button type="submit" size="lg" className="w-full">
-          Continue with Google
-        </Button>
+        <Button type="submit" size="lg" className="w-full">Continue with Google</Button>
       </form>
-      <p className="text-xs text-muted-foreground">Only invited team members can see the dashboard.</p>
-    </main>
+      <p className="border-t pt-4 text-muted-foreground">
+        Only invited team members can sign in. Just looking? <Link href="/demo" className="font-medium text-primary underline underline-offset-4">Try the public demo</Link>.
+      </p>
+    </PlainPage>
   );
 }
